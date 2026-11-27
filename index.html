@@ -1,0 +1,2645 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KL RISING ERP — ប្រព័ន្ធគ្រប់គ្រងធនធានមនុស្ស និងប្រាក់ខែ (Google Sheets DB)</title>
+
+  <!-- Google Fonts: Kantumruy Pro (Khmer), Inter (Tabular Numbers), JetBrains Mono (Code.gs) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS & Chart.js CDNs -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: 'Kantumruy Pro', 'Inter', system-ui, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+      font-family: 'Inter', 'Kantumruy Pro', sans-serif;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    .erp-scroll::-webkit-scrollbar { height: 8px; width: 7px; }
+    .erp-scroll::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 6px; }
+    .erp-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 6px; }
+    .erp-scroll::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .dark-scroll::-webkit-scrollbar { height: 7px; width: 6px; }
+    .dark-scroll::-webkit-scrollbar-track { background: #0F172A; }
+    .dark-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 6px; }
+
+    /* Compact inline payroll number inputs */
+    input.grid-num {
+      width: 58px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    input.grid-num::-webkit-inner-spin-button,
+    input.grid-num::-webkit-outer-spin-button { opacity: 0.45; }
+
+    /* Official Print Layout: Only #print-area renders on paper/PDF */
+    #print-area { display: none; }
+    @media print {
+      @page { margin: 10mm; }
+      body { background: #FFFFFF !important; color: #0F172A !important; margin: 0 !important; padding: 0 !important; }
+      #app-root, #toast-container, .erp-modal { display: none !important; }
+      #print-area { display: block !important; }
+      .print-page-break { page-break-after: always; break-after: page; }
+      .print-avoid-break { page-break-inside: avoid; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+
+  <!-- Toast Notification Stack -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md w-[calc(100%-2.5rem)] sm:w-full pointer-events-none"></div>
+
+  <!-- Dedicated Print Layer -->
+  <div id="print-area"></div>
+
+  <!-- Enterprise ERP Application Shell -->
+  <div id="app-root" class="min-h-screen flex bg-[#F8FAFC]">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+    <!-- =================================================================== -->
+    <!-- DARK-SLATE ENTERPRISE SIDEBAR (#0F172A)                             -->
+    <!-- =================================================================== -->
+    <aside id="erp-sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-[#0F172A] text-slate-200 flex flex-col border-r border-slate-800 -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shrink-0">
+
+      <!-- Brand Emblem -->
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-800 flex items-center justify-center shadow-lg shadow-blue-950/60 border border-blue-400/30 font-extrabold text-white text-sm shrink-0">KL</div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-white tracking-tight text-sm">KL RISING ERP</span>
+              <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-blue-600/30 text-blue-300 border border-blue-500/30">PRO</span>
+            </div>
+            <p class="text-[11px] text-slate-400 truncate">HR &amp; Payroll Cloud Suite</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleSidebar(false)" class="lg:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer" aria-label="បិទម៉ឺនុយ">✕</button>
+      </div>
+
+      <!-- Payroll Period Switcher -->
+      <div class="px-4 py-3.5 border-b border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="month-selector" class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">ខែបើកប្រាក់ខែ • Period</label>
+          <button type="button" onclick="openAddMonthModal()" class="text-[11px] font-semibold text-blue-400 hover:text-blue-300 cursor-pointer">+ បន្ថែមខែ</button>
+        </div>
+        <select id="month-selector" onchange="handleMonthSwitch(this.value)" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm font-semibold text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"></select>
+      </div>
+
+      <!-- 7 Enterprise Module Navigation -->
+      <nav class="flex-1 overflow-y-auto dark-scroll px-3 py-3 space-y-1" aria-label="ម៉ូឌុលប្រព័ន្ធ ERP">
+        <p class="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">ប្រតិបត្តិការធនធានមនុស្ស &amp; ប្រាក់ខែ</p>
+
+        <button type="button" data-nav="dashboard" onclick="switchModule('dashboard')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium transition cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+          <div class="flex-1 min-w-0"><div class="truncate">ផ្ទាំងគ្រប់គ្រងប្រតិបត្តិ</div><div class="text-[10px] opacity-70 truncate">Executive Dashboard</div></div>
+        </button>
+
+        <button type="button" data-nav="employees" onclick="switchModule('employees')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium transition cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <div class="flex-1 min-w-0"><div class="truncate">បញ្ជីបុគ្គលិកមេ</div><div class="text-[10px] opacity-70 truncate">Employees_Master</div></div>
+          <span id="nav-badge-emp" class="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-slate-800 text-slate-300 tabular-nums">75</span>
+        </button>
+
+        <button type="button" data-nav="payroll" onclick="switchModule('payroll')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium transition cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          <div class="flex-1 min-w-0"><div class="truncate">គណនាប្រាក់ខែប្រចាំខែ</div><div id="nav-sub-payroll" class="text-[10px] opacity-70 truncate">Payroll_2026_06</div></div>
+          <span id="nav-badge-pending" class="px-2 py-0.5 text-[11px] font-bold rounded-lg bg-amber-500/20 text-amber-300 tabular-nums">39</span>
+        </button>
+
+        <button type="button" data-nav="payslips" onclick="switchModule('payslips')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium transition cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <div class="flex-1 min-w-0"><div class="truncate">ប័ណ្ណបើកប្រាក់ខែ</div><div class="text-[10px] opacity-70 truncate">Payslips Center</div></div>
+        </button>
+
+        <button type="button" data-nav="departments" onclick="switchModule('departments')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium transition cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+          <div class="flex-1 min-w-0"><div class="truncate">របាយការណ៍តាមផ្នែក</div><div class="text-[10px] opacity-70 truncate">Departments_Summary</div></div>
+        </button>
+
+        <p class="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">រដ្ឋបាលប្រព័ន្ធ &amp; CLOUD DB</p>
+
+        <button type="button" data-nav="settings" onclick="switchModule('settings')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium transition cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <div class="flex-1 min-w-0"><div class="truncate">គោលនយោបាយប្រាក់ខែ</div><div class="text-[10px] opacity-70 truncate">System_Settings</div></div>
+        </button>
+
+        <button type="button" data-nav="sheetsdb" onclick="switchModule('sheetsdb')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium transition cursor-pointer">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+          <div class="flex-1 min-w-0"><div class="truncate">ភ្ជាប់ Google Sheets DB</div><div class="text-[10px] opacity-70 truncate">Cloud Database API</div></div>
+          <span id="nav-db-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+        </button>
+      </nav>
+
+      <!-- Live Cloud Sync Status Card -->
+      <div class="p-3.5 border-t border-slate-800 bg-slate-950/60">
+        <button type="button" onclick="switchModule('sheetsdb')" class="w-full text-left p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 transition cursor-pointer">
+          <div class="flex items-center justify-between gap-2">
+            <span id="sidebar-conn-badge" class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>Local Preview Mode
+            </span>
+            <span class="text-slate-500 text-xs">→</span>
+          </div>
+          <p id="sidebar-last-sync" class="text-[11px] text-slate-400 mt-1 truncate">មិនទាន់ភ្ជាប់ Google Sheets API</p>
+        </button>
+      </div>
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- MAIN WORKSPACE COLUMN                                               -->
+    <!-- =================================================================== -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Sticky Top Action Header -->
+      <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button type="button" onclick="toggleSidebar(true)" class="lg:hidden px-2.5 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer" aria-label="បើកម៉ឺនុយ">☰</button>
+            <div class="min-w-0">
+              <h1 id="topbar-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">ផ្ទាំងគ្រប់គ្រងប្រតិបត្តិ (Executive Dashboard)</h1>
+              <p id="topbar-subtitle" class="text-xs text-slate-500 truncate">KL RISING INDUSTRIAL CO., LTD. • 2026-06</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 ml-auto">
+            <div class="relative w-full sm:w-52 xl:w-64 order-last sm:order-first">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input type="text" id="global-search-input" oninput="handleGlobalSearch(this.value)" placeholder="ស្វែងរកឈ្មោះ, Emp_ID, ផ្នែក..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+            </div>
+            <button type="button" onclick="openAddEmployeeModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#1E40AF] hover:bg-blue-800 text-white shadow-xs transition cursor-pointer">+ បន្ថែមបុគ្គលិក</button>
+            <button type="button" id="btn-top-pull" onclick="syncPullFromSheets()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-xs transition cursor-pointer">🔄 ទាញពី Sheets</button>
+            <button type="button" id="btn-top-push" onclick="syncPushToSheets()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#059669] hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer">☁️ រក្សាទុកទៅ Sheets</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Modules Viewport -->
+      <main class="flex-1 p-4 sm:p-6 max-w-[1680px] w-full mx-auto space-y-6">
+
+        <!-- =============================================================== -->
+        <!-- MODULE 1: EXECUTIVE DASHBOARD                                   -->
+        <!-- =============================================================== -->
+        <section id="module-dashboard" class="module-view space-y-5">
+          <!-- 4 Executive KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold text-slate-500">បុគ្គលិកសរុប (Total Staff)</p>
+                  <p id="dash-kpi-staff" class="text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">75</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-blue-50 text-[#1E40AF] flex items-center justify-center shrink-0">👥</div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold">
+                <span id="dash-kpi-calc-pill" class="px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">គណនារួច 36</span>
+                <span id="dash-kpi-pend-pill" class="px-2.5 py-0.5 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">នៅសល់ 39</span>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-emerald-200 shadow-xs ring-1 ring-emerald-500/10 flex flex-col justify-between">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold text-emerald-700">ប្រាក់ខែគណនារួច (Net Calculated)</p>
+                  <p id="dash-kpi-netpay" class="text-3xl font-extrabold text-emerald-700 mt-1 tabular-nums">$11,210.06</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">💵</div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                <span>ប៉ាន់ស្មានពេញ <span id="dash-kpi-proj-count">75</span> នាក់៖</span>
+                <strong id="dash-kpi-projected" class="text-slate-900 tabular-nums">$21,653.56</strong>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold text-slate-500">ប្រាក់ខែគោលសរុប (Total Base)</p>
+                  <p id="dash-kpi-totalbase" class="text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">$18,808.00</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">💳</div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>ប្រាក់គោល៖ <strong id="dash-kpi-baseonly" class="text-slate-700 tabular-nums">$16,810.00</strong></span>
+                <span>ឧបត្ថម្ភថេរ៖ <strong id="dash-kpi-fixedallow" class="text-slate-700 tabular-nums">$1,998.00</strong></span>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold text-slate-500">ថែមម៉ោង និងឧបត្ថម្ភប្រចាំខែ</p>
+                  <p id="dash-kpi-extras" class="text-3xl font-extrabold text-[#1E40AF] mt-1 tabular-nums">$1,489.60</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center shrink-0">⏱️</div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>OT៖ <strong id="dash-kpi-otonly" class="text-slate-700 tabular-nums">$82.98</strong></span>
+                <span>ឧបត្ថម្ភផ្សេងៗ៖ <strong id="dash-kpi-monthlyonly" class="text-slate-700 tabular-nums">$1,406.62</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress Banner -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex-1 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">វឌ្ឍនភាពការគណនាប្រាក់ខែប្រចាំខែ (Payroll Completion Progress)</h2>
+                  <p id="dash-progress-desc" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <span id="dash-progress-pct" class="text-lg font-extrabold text-[#1E40AF] tabular-nums">48.0%</span>
+              </div>
+              <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                <div id="dash-progress-bar" class="h-full bg-gradient-to-r from-[#1E40AF] to-[#059669] rounded-full transition-all duration-300" style="width:48%"></div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" id="dash-btn-autocalc" onclick="autoCalculateRemaining()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#059669] hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"></button>
+              <button type="button" onclick="switchModule('payroll')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer">បើកតារាងប្រាក់ខែ →</button>
+            </div>
+          </div>
+
+          <!-- Executive Charts Grid -->
+          <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+            <div class="xl:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900">ចំណាយប្រាក់ខែតាមផ្នែកទាំង ១២ (Department Spend)</h3>
+                  <p class="text-xs text-slate-500">ប្រៀបធៀបប្រាក់ខែគណនារួច និងប៉ាន់ស្មានពេញខែស្តង់ដារ (USD)</p>
+                </div>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">12 Depts</span>
+              </div>
+              <div class="relative flex-1 min-h-[340px]"><canvas id="chart-dept-spend"></canvas></div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col">
+              <div class="mb-3">
+                <h3 class="text-sm sm:text-base font-bold text-slate-900">សមាសភាពចំណាយប្រាក់ខែ (Cost Breakdown)</h3>
+                <p class="text-xs text-slate-500">ចំណែកតាមប្រភេទប្រាក់ឈ្នួល និងឧបត្ថម្ភ</p>
+              </div>
+              <div class="relative h-[230px] flex items-center justify-center"><canvas id="chart-cost-composition"></canvas></div>
+              <div id="doughnut-legend-stats" class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs"></div>
+            </div>
+          </div>
+
+          <!-- Recent Activity & Audit Trail -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900">កំណត់ត្រាសកម្មភាពប្រព័ន្ធ (Recent Activity &amp; Audit Trail)</h3>
+                <p class="text-xs text-slate-500">កត់ត្រារាល់ការកែប្រែបុគ្គលិក ការគណនាប្រាក់ខែ គោលនយោបាយ និងការ Sync Google Sheets</p>
+              </div>
+              <button type="button" onclick="openAuditCheckModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-[#1E40AF] border border-blue-200 transition cursor-pointer">🛡️ ស្កេនត្រួតពិនិត្យភាពត្រឹមត្រូវ</button>
+            </div>
+            <div id="audit-trail-list" class="divide-y divide-slate-100 max-h-64 overflow-y-auto erp-scroll"></div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODULE 2: EMPLOYEES MASTER (Employees_Master)                   -->
+        <!-- =============================================================== -->
+        <section id="module-employees" class="module-view hidden space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" id="emp-search" oninput="renderEmployeesMaster()" placeholder="ស្វែងរកឈ្មោះ, Emp_ID, ផ្នែក..." class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E40AF] w-56" />
+              <select id="emp-filter-dept" onchange="renderEmployeesMaster()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 cursor-pointer"></select>
+              <select id="emp-filter-gender" onchange="renderEmployeesMaster()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 cursor-pointer">
+                <option value="all">គ្រប់ភេទ</option>
+                <option value="M">ប្រុស (M)</option>
+                <option value="F">ស្រី (F)</option>
+              </select>
+              <select id="emp-filter-status" onchange="renderEmployeesMaster()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 cursor-pointer">
+                <option value="all">គ្រប់ស្ថានភាព</option>
+                <option value="Calculated">បានគណនារួច (Calculated)</option>
+                <option value="Pending">មិនទាន់គិត (Pending)</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="exportEmployeesCSV()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">📥 នាំចេញ Employees CSV</button>
+              <button type="button" onclick="openAddEmployeeModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#1E40AF] hover:bg-blue-800 text-white cursor-pointer">+ បន្ថែមបុគ្គលិកថ្មី</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto erp-scroll max-h-[70vh]">
+              <table class="w-full text-left border-collapse whitespace-nowrap text-xs sm:text-sm">
+                <thead class="sticky top-0 z-10 bg-[#0F172A] text-white">
+                  <tr>
+                    <th class="py-3 px-3 text-center">ល.រ</th>
+                    <th class="py-3 px-3">Emp_ID</th>
+                    <th class="py-3 px-3">គោត្តនាម និងនាម</th>
+                    <th class="py-3 px-3">មុខងារ (Position)</th>
+                    <th class="py-3 px-3 text-center">ថ្ងៃចូល (Start)</th>
+                    <th class="py-3 px-3 text-center">ភេទ</th>
+                    <th class="py-3 px-3 text-right">Base</th>
+                    <th class="py-3 px-3 text-right">ភាសា</th>
+                    <th class="py-3 px-3 text-right">ជំនាញ</th>
+                    <th class="py-3 px-3 text-right">ភារៈកិច្ច</th>
+                    <th class="py-3 px-3 text-right text-blue-300">Total_Base</th>
+                    <th class="py-3 px-3 text-center">ស្ថានភាព</th>
+                    <th class="py-3 px-3 text-center">សកម្មភាព</th>
+                  </tr>
+                </thead>
+                <tbody id="emp-master-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+                <tfoot id="emp-master-tfoot" class="sticky bottom-0 z-10 bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300"></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODULE 3: MONTHLY PAYROLL ENGINE (Payroll_YYYY_MM)              -->
+        <!-- =============================================================== -->
+        <section id="module-payroll" class="module-view hidden space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-pfilter="all" onclick="setPayrollFilter('all')" class="pfilter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer">ទាំងអស់ (<span id="pf-count-all">75</span>)</button>
+                <button type="button" data-pfilter="Calculated" onclick="setPayrollFilter('Calculated')" class="pfilter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer">បានគណនារួច (<span id="pf-count-calc">36</span>)</button>
+                <button type="button" data-pfilter="Pending" onclick="setPayrollFilter('Pending')" class="pfilter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer">នៅសល់ (<span id="pf-count-pend">39</span>)</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-payroll-autocalc" onclick="autoCalculateRemaining()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#059669] hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"></button>
+                <button type="button" id="btn-undo-batch" onclick="undoLastBatchRun()" class="hidden px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 cursor-pointer">↩️ Undo Batch</button>
+                <button type="button" onclick="openAuditCheckModal()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-50 hover:bg-blue-100 text-[#1E40AF] border border-blue-200 cursor-pointer">🛡️ ត្រួតពិនិត្យ Audit</button>
+                <button type="button" onclick="exportPayrollCSV()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer">📥 Excel CSV</button>
+                <button type="button" onclick="printPayrollRegister()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#0F172A] hover:bg-slate-800 text-white cursor-pointer">🖨️ បោះពុម្ពតារាង</button>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-2">
+                <input type="text" id="payroll-search" oninput="renderPayrollGrid()" placeholder="ស្វែងរកឈ្មោះ ឬ Emp_ID..." class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white w-56" />
+                <select id="payroll-dept-filter" onchange="renderPayrollGrid()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 cursor-pointer"></select>
+              </div>
+              <div id="payroll-formula-pill" class="text-[11px] sm:text-xs text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200"></div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto erp-scroll max-h-[68vh]">
+              <table class="w-full text-left border-collapse whitespace-nowrap text-xs">
+                <thead class="sticky top-0 z-20 bg-[#0F172A] text-white">
+                  <tr class="text-[10px] uppercase tracking-wider text-slate-300 border-b border-slate-700">
+                    <th colspan="4" class="py-2 px-3 bg-[#0F172A] sticky left-0 z-30 border-r border-slate-700">ព័ត៌មានបុគ្គលិក • Employee</th>
+                    <th colspan="2" class="py-2 px-2 bg-slate-800 text-center border-r border-slate-700">ប្រាក់គោល • Base</th>
+                    <th colspan="9" class="py-2 px-2 bg-blue-950 text-blue-200 text-center border-r border-slate-700">វត្តមាន &amp; ថែមម៉ោង (Inline Editable)</th>
+                    <th colspan="6" class="py-2 px-2 bg-slate-800 text-emerald-300 text-center border-r border-slate-700">គណនាស្វ័យប្រវត្តិ (USD)</th>
+                    <th class="py-2 px-2 bg-[#0F172A] text-center">ប័ណ្ណ</th>
+                  </tr>
+                  <tr class="font-semibold border-b border-slate-700">
+                    <th class="py-2.5 px-2 sticky left-0 z-30 bg-[#0F172A] text-center w-10">ល.រ</th>
+                    <th class="py-2.5 px-2 sticky left-[40px] z-30 bg-[#0F172A] w-20">Emp_ID</th>
+                    <th class="py-2.5 px-2.5 sticky left-[120px] z-30 bg-[#0F172A] border-r border-slate-700 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.4)]">ឈ្មោះ (Name)</th>
+                    <th class="py-2.5 px-2.5 bg-[#0F172A] border-r border-slate-700">មុខងារ</th>
+                    <th class="py-2.5 px-2 bg-slate-800 text-right">Base</th>
+                    <th class="py-2.5 px-2 bg-slate-800 text-right text-blue-300 border-r border-slate-700">Total_Base</th>
+                    <th class="py-2.5 px-1.5 bg-blue-950/90 text-center">Paid<br><span class="text-[9px] text-blue-300">ថ្ងៃធ្វើការ</span></th>
+                    <th class="py-2.5 px-1.5 bg-blue-950/90 text-center">Absent<br><span class="text-[9px] text-blue-300">អវត្តមាន</span></th>
+                    <th class="py-2.5 px-1.5 bg-blue-950/90 text-center">Leave<br><span class="text-[9px] text-blue-300">ច្បាប់</span></th>
+                    <th class="py-2.5 px-1.5 bg-blue-950/90 text-center">Sick<br><span class="text-[9px] text-blue-300">ឈឺ</span></th>
+                    <th class="py-2.5 px-1.5 bg-blue-950/90 text-center">Annual<br><span class="text-[9px] text-blue-300">ប្រចាំឆ្នាំ</span></th>
+                    <th class="py-2.5 px-1.5 bg-blue-950/90 text-center">OT_Hrs<br><span class="text-[9px] text-blue-300">ម៉ោងOT</span></th>
+                    <th class="py-2.5 px-1.5 bg-blue-950/90 text-center">OT_Meal<br><span class="text-[9px] text-blue-300">អាហារOT</span></th>
+                    <th class="py-2.5 px-1.5 bg-blue-950/90 text-center">Senior<br><span class="text-[9px] text-blue-300">អតីតភាព</span></th>
+                    <th class="py-2.5 px-1.5 bg-blue-950/90 text-center border-r border-slate-700">Baby<br><span class="text-[9px] text-blue-300">ទារក</span></th>
+                    <th class="py-2.5 px-2 bg-slate-800 text-right">Prorated</th>
+                    <th class="py-2.5 px-2 bg-slate-800 text-right">OT_Pay</th>
+                    <th class="py-2.5 px-2 bg-slate-800 text-right">Attend</th>
+                    <th class="py-2.5 px-2 bg-slate-800 text-right">Trans</th>
+                    <th class="py-2.5 px-2 bg-slate-800 text-right">Meal</th>
+                    <th class="py-2.5 px-2.5 bg-slate-800 text-right text-emerald-300 border-r border-slate-700">Grand_Total</th>
+                    <th class="py-2.5 px-2 bg-[#0F172A] text-center">Payslip</th>
+                  </tr>
+                </thead>
+                <tbody id="payroll-grid-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+                <tfoot id="payroll-grid-tfoot" class="sticky bottom-0 z-20 bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300 shadow-[0_-2px_6px_rgba(0,0,0,0.06)]"></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODULE 4: PAYSLIPS CENTER                                       -->
+        <!-- =============================================================== -->
+        <section id="module-payslips" class="module-view hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col max-h-[76vh]">
+              <div class="p-4 border-b border-slate-200 space-y-2.5 bg-slate-50">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">ជ្រើសរើសបុគ្គលិកបោះពុម្ពប័ណ្ណ</h2>
+                  <p class="text-xs text-slate-500">ប័ណ្ណបើកប្រាក់ខែ ៣ ភាសា (ខ្មែរ / 中文 / English)</p>
+                </div>
+                <input type="text" id="payslip-search" oninput="renderPayslipSidebar()" placeholder="ស្វែងរកឈ្មោះ ឬ Emp_ID..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+                <div class="flex gap-2">
+                  <button type="button" onclick="printSelectedPayslip()" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-[#1E40AF] hover:bg-blue-800 text-white cursor-pointer">🖨️ បោះពុម្ពប័ណ្ណនេះ</button>
+                  <button type="button" onclick="batchPrintAllCalculatedPayslips()" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-[#059669] hover:bg-emerald-700 text-white cursor-pointer">🖨️ ទាំងអស់ (<span id="payslip-calc-count">36</span>)</button>
+                </div>
+              </div>
+              <div id="payslip-emp-list" class="divide-y divide-slate-100 overflow-y-auto erp-scroll flex-1"></div>
+            </div>
+            <div id="payslip-preview-container" class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-8"></div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODULE 5: DEPARTMENTS ANALYTICS (Departments_Summary)           -->
+        <!-- =============================================================== -->
+        <section id="module-departments" class="module-view hidden space-y-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">ក្រាហ្វវិភាគចំណាយប្រាក់ខែតាមផ្នែកទាំង ១២ (Departments_Summary)</h2>
+                <p class="text-xs text-slate-500">ប្រៀបធៀបប្រាក់គោលសរុប ប្រាក់ខែគណនារួច និងប៉ាន់ស្មានពេញខែ</p>
+              </div>
+              <button type="button" onclick="exportDepartmentsCSV()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#0F172A] hover:bg-slate-800 text-white cursor-pointer">📥 នាំចេញ Departments CSV</button>
+            </div>
+            <div class="relative h-[320px]"><canvas id="chart-dept-analytics"></canvas></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto erp-scroll">
+              <table class="w-full text-left border-collapse whitespace-nowrap text-xs sm:text-sm">
+                <thead class="bg-[#0F172A] text-white">
+                  <tr>
+                    <th class="py-3 px-3 text-center">ល.រ</th>
+                    <th class="py-3 px-3">ផ្នែក / មុខងារ (Position)</th>
+                    <th class="py-3 px-3 text-center">សរុប</th>
+                    <th class="py-3 px-3 text-center">គណនា / សល់</th>
+                    <th class="py-3 px-3 text-right">Total Base</th>
+                    <th class="py-3 px-3 text-right">Prorated Salary</th>
+                    <th class="py-3 px-3 text-right">OT Pay</th>
+                    <th class="py-3 px-3 text-right">Allowances</th>
+                    <th class="py-3 px-3 text-right text-emerald-300">Grand Total</th>
+                    <th class="py-3 px-3 text-right">មធ្យម/នាក់</th>
+                    <th class="py-3 px-3 text-right">ភាគរយ (%)</th>
+                  </tr>
+                </thead>
+                <tbody id="dept-analytics-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+                <tfoot id="dept-analytics-tfoot" class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300"></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODULE 6: SYSTEM SETTINGS (System_Settings)                     -->
+        <!-- =============================================================== -->
+        <section id="module-settings" class="module-view hidden space-y-5">
+          <form onsubmit="saveSystemSettings(event)" class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">គោលនយោបាយគណនាប្រាក់ខែ និងការកំណត់ប្រព័ន្ធ (System_Settings)</h2>
+                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">កែប្រែតម្លៃនៅទីនេះនឹងគណនាប្រាក់ខែឡើងវិញភ្លាមៗ និង Sync ទៅ Tab <code class="bg-slate-100 px-1.5 py-0.5 rounded">System_Settings</code></p>
+              </div>
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#1E40AF] hover:bg-blue-800 text-white shadow-xs cursor-pointer">💾 រក្សាទុកការកំណត់</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">ថ្ងៃធ្វើការស្តង់ដារ (Standard_Work_Days)</label>
+                <input type="number" step="1" min="1" max="31" id="set-workdays" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+                <p class="text-[11px] text-slate-500 mt-1">លំនាំដើម: 26 ថ្ងៃ</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">អត្រាគុណ OT (OT_Multiplier)</label>
+                <input type="number" step="0.1" min="1" max="5" id="set-otmult" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+                <p class="text-[11px] text-slate-500 mt-1">លំនាំដើម: 1.5x</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">ប្រាក់ទៀងទាត់ (Full_Attendance_Bonus)</label>
+                <input type="number" step="0.5" min="0" id="set-attend" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+                <p class="text-[11px] text-slate-500 mt-1">USD ($10.00)</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">សោហ៊ុយធ្វើដំណើរ (Transport_Allowance)</label>
+                <input type="number" step="0.5" min="0" id="set-trans" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+                <p class="text-[11px] text-slate-500 mt-1">USD ($13.00)</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">ថ្លៃអាហារប្រចាំខែ (Meal_Allowance)</label>
+                <input type="number" step="0.5" min="0" id="set-meal" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+                <p class="text-[11px] text-slate-500 mt-1">USD ($15.50)</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">អត្រាប្តូរប្រាក់ (KHR_Exchange_Rate)</label>
+                <input type="number" step="10" min="1000" id="set-khr" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+                <p class="text-[11px] text-slate-500 mt-1">សមមូលប្រាក់រៀលលើ Payslip (4,050៛)</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">រូបិយប័ណ្ណគោល (Currency)</label>
+                <input type="text" id="set-currency" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-base font-bold focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+                <p class="text-[11px] text-slate-500 mt-1">ISO Code (USD)</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">ឈ្មោះក្រុមហ៊ុន (Company_Name)</label>
+                <input type="text" id="set-company" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+                <p class="text-[11px] text-slate-500 mt-1">បង្ហាញលើក្បាលប្រព័ន្ធ &amp; Payslip</p>
+              </div>
+            </div>
+          </form>
+
+          <div class="bg-white rounded-2xl p-5 border border-rose-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-sm font-bold text-rose-900">ស្តារទិន្នន័យដើមដែលបានផ្ទៀងផ្ទាត់រួច (Reset to Verified 75-Employee Baseline)</h3>
+              <p class="text-xs text-slate-600 mt-0.5">ស្តារបញ្ជីបុគ្គលិកសុទ្ធទាំង ៧៥ នាក់ និងតួលេខខែ 2026-06 ដើម (គណនារួច 36 នាក់ = $11,210.06, នៅសល់ 39 នាក់) និងគោលនយោបាយលំនាំដើម។</p>
+            </div>
+            <button type="button" onclick="confirmResetBaseline()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer shrink-0">🔄 ស្តារទិន្នន័យដើម ៧៥ នាក់</button>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- MODULE 7: GOOGLE SHEETS DATABASE HUB                            -->
+        <!-- =============================================================== -->
+        <section id="module-sheetsdb" class="module-view hidden space-y-5">
+          <!-- Connection Config Card -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-5">
+            <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">មជ្ឈមណ្ឌលភ្ជាប់ Google Sheets Database (Cloud DB Hub)</h2>
+                <p class="text-xs sm:text-sm text-slate-500">ភ្ជាប់ផ្ទាល់ជាមួយឯកសារ <strong>KL_Rising_Enterprise_HR_Payroll_DB</strong> (គាំទ្រទាំង Native Apps Script និង External Web App URL)</p>
+              </div>
+              <span id="dbhub-status-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">🟡 Local Preview Mode</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">Google Apps Script Web App URL</label>
+                <input type="url" id="db-webapp-url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono-code text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">API Security Key (ស្រេចចិត្ត / Optional)</label>
+                <input type="password" id="db-api-key" placeholder="ត្រូវគ្នានឹង API_SECRET_KEY" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono-code text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <label class="inline-flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" id="db-autosync-check" onchange="saveSheetsConfig(false)" class="w-4 h-4 rounded border-slate-300 text-[#1E40AF] cursor-pointer" />
+                <span>រក្សាទុកទៅ Google Sheets ដោយស្វ័យប្រវត្តិពេលកែទិន្នន័យ (Auto-Sync on Edit)</span>
+              </label>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="saveSheetsConfig(true)" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#1E40AF] hover:bg-blue-800 text-white cursor-pointer">💾 រក្សាទុកការភ្ជាប់</button>
+                <button type="button" onclick="testSheetsConnection()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 cursor-pointer">🧪 សាកល្បង (Test)</button>
+                <button type="button" onclick="syncPullFromSheets()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white cursor-pointer">⬇️ ទាញទិន្នន័យ (Pull All)</button>
+                <button type="button" onclick="syncPushToSheets()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#059669] hover:bg-emerald-700 text-white cursor-pointer">⬆️ បញ្ជូនទៅ Sheets (Push Sync)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5-Tab Schema Cards -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">រចនាសម្ព័ន្ធតារាងទាំង ៥ ក្នុង Google Sheets (KL_Rising_Enterprise_HR_Payroll_DB)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">ត្រូវគ្នា ១០០% ជាមួយក្បាលជួរឈរក្នុងឯកសារ CSV/Sheets របស់អ្នក (រួមទាំងជួរបូកសរុប TOTAL ស្វ័យប្រវត្តិ)</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
+                <div class="font-extrabold text-blue-900 font-mono-code">1. Employees_Master</div>
+                <p class="text-[11px] text-slate-600 mt-1">បញ្ជីបុគ្គលិកមេ (12 ជួរឈរ)</p>
+                <p class="mt-2 text-[10px] font-mono-code text-slate-500 leading-relaxed">No, Emp_ID, Name, Position, Start_Date, Gender, Base_Salary, Allow_Lang, Allow_Skill, Allow_Resp, Total_Base, Status</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                <div class="font-extrabold text-emerald-900 font-mono-code">2. Payroll_2026_06</div>
+                <p class="text-[11px] text-slate-600 mt-1">តារាងប្រាក់ខែតាមខែ (22 ជួរឈរ)</p>
+                <p class="mt-2 text-[10px] font-mono-code text-slate-500 leading-relaxed">No, Emp_ID, Name, Position, Base_Salary, Total_Base, Paid_Days, Absent_Days, Leave_Days, Sick_Days, Annual_Days, OT_Hours, Prorated_Salary, OT_Pay, Attendance_Bonus, Transport_Allow, Meal_Allow, OT_Meal, Seniority, Baby_Allow, Grand_Total, Status</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+                <div class="font-extrabold text-indigo-900 font-mono-code">3. Departments_Summary</div>
+                <p class="text-[11px] text-slate-600 mt-1">សង្ខេប 12 ផ្នែក (9 ជួរឈរ)</p>
+                <p class="mt-2 text-[10px] font-mono-code text-slate-500 leading-relaxed">No, Position, Headcount, Total_Base_Salary, Prorated_Salary, OT_Pay, Total_Allowances, Grand_Total, Avg_Cost_Per_Employee</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                <div class="font-extrabold text-amber-900 font-mono-code">4. System_Settings</div>
+                <p class="text-[11px] text-slate-600 mt-1">គោលនយោបាយ (4 ជួរឈរ)</p>
+                <p class="mt-2 text-[10px] font-mono-code text-slate-500 leading-relaxed">Parameter, Value, Unit, Description (គាំទ្រទាំង Setting_Key / Setting_Value)</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-100 border border-slate-300">
+                <div class="font-extrabold text-slate-900 font-mono-code">5. Audit_Logs</div>
+                <p class="text-[11px] text-slate-600 mt-1">កំណត់ត្រាសវនកម្ម (6 ជួរឈរ)</p>
+                <p class="mt-2 text-[10px] font-mono-code text-slate-500 leading-relaxed">Timestamp, Action, Month, Summary, Total_Employees, Calculated_Total_USD</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5-Step Khmer Setup Guide & Copyable Code.gs -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">ការណែនាំដំឡើង Google Apps Script Web App (៥ ជំហានងាយៗ)</h3>
+            <ol class="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs text-slate-700">
+              <li class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <span class="inline-flex w-6 h-6 rounded-full bg-[#0F172A] text-white font-bold items-center justify-center">1</span>
+                <p>បើក Google Sheet <strong>KL_Rising_Enterprise_HR_Payroll_DB</strong> រួចចុច <strong>Extensions → Apps Script</strong>។</p>
+              </li>
+              <li class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <span class="inline-flex w-6 h-6 rounded-full bg-[#0F172A] text-white font-bold items-center justify-center">2</span>
+                <p>ចុច <strong>📋 ចម្លងកូដ Code.gs</strong> ខាងក្រោម Paste ជំនួសកូដចាស់ រួចចុច <strong>Save</strong> (Ctrl+S)។</p>
+              </li>
+              <li class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <span class="inline-flex w-6 h-6 rounded-full bg-[#0F172A] text-white font-bold items-center justify-center">3</span>
+                <p>(ស្រេចចិត្ត) កែ <code>API_SECRET_KEY</code> ក្នុងបន្ទាត់ដំបូងនៃ <code>Code.gs</code> ឱ្យដូច Key ខាងលើ។</p>
+              </li>
+              <li class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <span class="inline-flex w-6 h-6 rounded-full bg-[#0F172A] text-white font-bold items-center justify-center">4</span>
+                <p>ចុច <strong>Deploy → New deployment → Web app</strong> → Execute as: <strong>Me</strong> → Who has access: <strong>Anyone</strong> → <strong>Deploy</strong>។</p>
+              </li>
+              <li class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+                <span class="inline-flex w-6 h-6 rounded-full bg-[#059669] text-white font-bold items-center justify-center">5</span>
+                <p>ចម្លង <strong>Web App URL</strong> មកដាក់ខាងលើ ចុច <strong>រក្សាទុក</strong> ហើយចុច <strong>Test / Pull / Push Sync</strong> ជាការស្រេច!</p>
+              </li>
+            </ol>
+
+            <div class="rounded-2xl overflow-hidden border border-slate-800 bg-[#0F172A]">
+              <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                  <span class="text-xs font-mono-code text-slate-300 ml-1">Code.gs — KL_Rising_Enterprise_HR_Payroll_DB Production API</span>
+                </div>
+                <button type="button" onclick="copyCodeGs()" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#059669] hover:bg-emerald-500 text-white transition cursor-pointer">📋 ចម្លងកូដ Code.gs</button>
+              </div>
+              <pre id="code-gs-viewer" class="p-4 text-xs font-mono-code text-emerald-300 overflow-x-auto dark-scroll max-h-96 leading-relaxed"></pre>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS (ZERO NATIVE ALERT / CONFIRM)                                  -->
+  <!-- ===================================================================== -->
+
+  <!-- Modal 1: Add / Edit Employee -->
+  <div id="modal-employee" class="erp-modal fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target===this) closeModal('modal-employee')">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full overflow-hidden my-auto">
+      <div class="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 id="emp-modal-heading" class="text-base font-bold">+ បន្ថែមបុគ្គលិកថ្មី (Add Employee)</h3>
+          <p class="text-xs text-slate-400">ប្រព័ន្ធការពារអត្តលេខស្ទួន (Duplicate Emp_ID Guard) សកម្ម ១០០%</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-employee')" class="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="handleSaveEmployee(event)" class="p-5 space-y-4">
+        <div id="emp-dup-alert" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold"></div>
+        <input type="hidden" id="ef-orig-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">អត្តលេខ (Emp_ID) *</label>
+            <input type="text" id="ef-empid" required placeholder="ឧ. 2606368" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">គោត្តនាម និងនាម (Name) *</label>
+            <input type="text" id="ef-name" required placeholder="បញ្ចូលឈ្មោះបុគ្គលិក..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">មុខងារ (Position) *</label>
+            <input type="text" id="ef-position" list="dept-datalist" required placeholder="ឧ. ខ្សែទឹកហូរ 总装" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E40AF]" />
+            <datalist id="dept-datalist"></datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ភេទ (Gender)</label>
+            <select id="ef-gender" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="F">ស្រី (F)</option>
+              <option value="M">ប្រុស (M)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ថ្ងៃចូលធ្វើការ (Start_Date)</label>
+            <input type="date" id="ef-startdate" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <p class="text-xs font-bold text-slate-700">ប្រាក់ខែគោល និងប្រាក់ឧបត្ថម្ភថេរ (USD)</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div><label class="block text-xs text-slate-600 mb-1">Base_Salary</label><input type="number" step="0.01" min="0" id="ef-base" required class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold tabular-nums" /></div>
+            <div><label class="block text-xs text-slate-600 mb-1">Allow_Lang</label><input type="number" step="0.01" min="0" id="ef-lang" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums" /></div>
+            <div><label class="block text-xs text-slate-600 mb-1">Allow_Skill</label><input type="number" step="0.01" min="0" id="ef-skill" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums" /></div>
+            <div><label class="block text-xs text-slate-600 mb-1">Allow_Resp</label><input type="number" step="0.01" min="0" id="ef-resp" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm tabular-nums" /></div>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="closeModal('modal-employee')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">បោះបង់</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#1E40AF] hover:bg-blue-800 text-white cursor-pointer">រក្សាទុកបុគ្គលិក</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Slide-Over Employee Profile Drawer -->
+  <div id="modal-profile" class="erp-modal fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex justify-end" onclick="if(event.target===this) closeModal('modal-profile')">
+    <div class="bg-white h-full w-full max-w-lg shadow-2xl border-l border-slate-200 flex flex-col">
+      <div class="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">ប្រវត្តិរូបសង្ខេបបុគ្គលិក (Employee Profile)</h3>
+          <p class="text-xs text-slate-400">ព័ត៌មានលម្អិត អតីតភាព និងប្រាក់ខែប្រចាំខែ</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-profile')" class="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">✕</button>
+      </div>
+      <div id="profile-drawer-body" class="p-5 overflow-y-auto erp-scroll flex-1 space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Payroll Audit Scanner -->
+  <div id="modal-audit" class="erp-modal fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-audit')">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden">
+      <div class="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">🛡️ របាយការណ៍ត្រួតពិនិត្យភាពត្រឹមត្រូវ (Payroll Audit Check)</h3>
+          <p class="text-xs text-slate-400">ស្កេនរកអត្តលេខស្ទួន ថ្ងៃធ្វើការលើសស្តង់ដារ តម្លៃអវិជ្ជមាន និងបុគ្គលិកនៅសល់</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-audit')" class="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">✕</button>
+      </div>
+      <div id="audit-modal-body" class="p-5 max-h-[68vh] overflow-y-auto erp-scroll space-y-3 text-xs sm:text-sm"></div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button type="button" onclick="closeModal('modal-audit')" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-200 hover:bg-slate-300 text-slate-800 cursor-pointer">បិទផ្ទាំង</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Add New Month -->
+  <div id="modal-add-month" class="erp-modal fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-add-month')">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="text-base font-bold">+ បង្កើតខែបើកប្រាក់ខែថ្មី (New Payroll Month)</h3>
+        <button type="button" onclick="closeModal('modal-add-month')" class="text-slate-400 hover:text-white cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="handleAddMonth(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">ជ្រើសរើសខែ-ឆ្នាំ (YYYY-MM) *</label>
+          <input type="month" id="new-month-input" value="2026-07" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold tabular-nums" />
+          <p class="text-xs text-slate-500 mt-1.5">បង្កើត Tab ប្រាក់ខែថ្មី <code>Payroll_YYYY_MM</code> ដោយទាញបុគ្គលិកមេទាំងអស់ (Paid_Days = 0)។</p>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-add-month')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 cursor-pointer">បោះបង់</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#1E40AF] text-white cursor-pointer">បង្កើតខែថ្មី</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 5: Custom Confirmation Dialog -->
+  <div id="modal-confirm" class="erp-modal fixed inset-0 z-50 hidden bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal('modal-confirm')">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 text-lg">⚠️</div>
+        <div>
+          <h4 id="confirm-title" class="text-base font-bold text-slate-900">បញ្ជាក់សកម្មភាព</h4>
+          <p id="confirm-message" class="text-xs sm:text-sm text-slate-600 mt-1"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal('modal-confirm')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">បោះបង់</button>
+        <button type="button" id="confirm-yes-btn" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">បញ្ជាក់</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- COMPLETE ENTERPRISE ERP JAVASCRIPT ENGINE                             -->
+  <!-- ===================================================================== -->
+  <script>
+    /* =====================================================================
+     * 1. PRODUCTION GOOGLE APPS SCRIPT (Code.gs)
+     * Matches KL_Rising_Enterprise_HR_Payroll_DB (5 Tabs) + Supports BOTH
+     * Parameter/Value and Setting_Key/Setting_Value in System_Settings.
+     * ===================================================================== */
+    const PRODUCTION_CODE_GS = `/**
+ * =========================================================================
+ * KL RISING INDUSTRIAL CO., LTD. — Enterprise HR & Payroll Cloud API
+ * Spreadsheet: KL_Rising_Enterprise_HR_Payroll_DB
+ * Tabs: Employees_Master | Payroll_YYYY_MM | Departments_Summary | System_Settings | Audit_Logs
+ * =========================================================================
+ */
+const API_SECRET_KEY = ''; // Optional: e.g. 'KL-RISING-2026-SECRET' (leave empty for open access)
+
+const TAB_EMP   = 'Employees_Master';
+const TAB_DEPT  = 'Departments_Summary';
+const TAB_SET   = 'System_Settings';
+const TAB_AUDIT = 'Audit_Logs';
+
+const EMP_HDR  = ['No','Emp_ID','Name','Position','Start_Date','Gender','Base_Salary','Allow_Lang','Allow_Skill','Allow_Resp','Total_Base','Status'];
+const PAY_HDR  = ['No','Emp_ID','Name','Position','Base_Salary','Total_Base','Paid_Days','Absent_Days','Leave_Days','Sick_Days','Annual_Days','OT_Hours','Prorated_Salary','OT_Pay','Attendance_Bonus','Transport_Allow','Meal_Allow','OT_Meal','Seniority','Baby_Allow','Grand_Total','Status'];
+const DEPT_HDR = ['No','Position','Headcount','Total_Base_Salary','Prorated_Salary','OT_Pay','Total_Allowances','Grand_Total','Avg_Cost_Per_Employee'];
+const SET_HDR  = ['Parameter','Value','Unit','Description'];
+const AUD_HDR  = ['Timestamp','Action','Month','Summary','Total_Employees','Calculated_Total_USD'];
+
+/** Native google.script.run entrypoints (if HTML is hosted inside Apps Script) */
+function apiPing() { return buildPing_(); }
+function apiLoadDatabase(month) { return loadDatabase_(month || '2026-06'); }
+function apiSaveDatabase(payload) { return saveDatabase_(payload || {}); }
+
+/** HTTP GET Handler (?action=ping OR ?api=1&month=2026-06&key=...) */
+function doGet(e) {
+  try {
+    const p = (e && e.parameter) ? e.parameter : {};
+    if (API_SECRET_KEY && String(p.key || '') !== API_SECRET_KEY) {
+      return jsonOut_({ status: 'error', message: 'Unauthorized: Invalid API Key' });
+    }
+    if (String(p.action || '').toLowerCase() === 'ping') {
+      return jsonOut_(buildPing_());
+    }
+    return jsonOut_(loadDatabase_(p.month || '2026-06'));
+  } catch (err) {
+    return jsonOut_({ status: 'error', message: err.toString() });
+  }
+}
+
+/** HTTP POST Handler (text/plain JSON payload with LockService) */
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const body = JSON.parse(raw);
+    if (API_SECRET_KEY && String(body.apiKey || '') !== API_SECRET_KEY) {
+      return jsonOut_({ status: 'error', message: 'Unauthorized: Invalid API Key' });
+    }
+    return jsonOut_(saveDatabase_(body));
+  } catch (err) {
+    return jsonOut_({ status: 'error', message: err.toString() });
+  }
+}
+
+function buildPing_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return {
+    status: 'ok',
+    message: 'Connected to Google Sheets DB successfully',
+    spreadsheetName: ss.getName(),
+    serverTime: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss')
+  };
+}
+
+function loadDatabase_(monthIn) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const month = sanitizeMonth_(monthIn);
+  const payTab = 'Payroll_' + month.replace('-', '_');
+  const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+
+  const empSh = ensureSheet_(ss, TAB_EMP, EMP_HDR);
+  const paySh = ensureSheet_(ss, payTab, PAY_HDR);
+  const setSh = ensureSheet_(ss, TAB_SET, SET_HDR);
+  const audSh = ensureSheet_(ss, TAB_AUDIT, AUD_HDR);
+
+  const availableMonths = ss.getSheets()
+    .map(s => s.getName())
+    .filter(n => /^Payroll_\\d{4}_\\d{2}$/.test(n))
+    .map(n => n.replace('Payroll_', '').replace('_', '-'))
+    .sort();
+  if (availableMonths.indexOf(month) === -1) availableMonths.push(month);
+
+  // Supports both Parameter/Value and Setting_Key/Setting_Value schemas
+  const settings = {};
+  readObjs_(setSh).forEach(r => {
+    const key = String(r.Parameter || r.Setting_Key || '').trim();
+    const val = (r.Value !== undefined && r.Value !== '') ? r.Value : r.Setting_Value;
+    if (key) settings[key] = val;
+  });
+
+  const employees = readObjs_(empSh)
+    .filter(r => !isSummaryRow_(r.Emp_ID, r.Name))
+    .map((r, i) => ({
+      no: num_(r.No) || (i + 1),
+      empId: String(r.Emp_ID).trim(),
+      name: String(r.Name || ''),
+      position: String(r.Position || ''),
+      startDate: fmtDate_(r.Start_Date),
+      gender: String(r.Gender || 'F'),
+      baseSalary: num_(r.Base_Salary),
+      allowLang: num_(r.Allow_Lang),
+      allowSkill: num_(r.Allow_Skill),
+      allowResp: num_(r.Allow_Resp)
+    }));
+
+  const payroll = readObjs_(paySh)
+    .filter(r => !isSummaryRow_(r.Emp_ID, r.Name))
+    .map(r => ({
+      empId: String(r.Emp_ID).trim(),
+      paidDays: num_(r.Paid_Days),
+      absentDays: num_(r.Absent_Days),
+      leaveDays: num_(r.Leave_Days),
+      sickDays: num_(r.Sick_Days),
+      annualDays: num_(r.Annual_Days),
+      otHours: num_(r.OT_Hours),
+      otMeal: num_(r.OT_Meal),
+      seniorityBonus: num_(r.Seniority),
+      babyAllow: num_(r.Baby_Allow)
+    }));
+
+  const auditLogs = readObjs_(audSh).slice(-40).reverse().map(r => ({
+    time: String(r.Timestamp || ''),
+    action: String(r.Action || 'LOG'),
+    month: String(r.Month || month),
+    summary: String(r.Summary || '')
+  }));
+
+  return {
+    status: 'ok',
+    spreadsheetName: ss.getName(),
+    month: month,
+    availableMonths: availableMonths,
+    settings: settings,
+    employees: employees,
+    payroll: payroll,
+    auditLogs: auditLogs,
+    serverTime: nowStr
+  };
+}
+
+function saveDatabase_(body) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(25000);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const month = sanitizeMonth_(body.month || '2026-06');
+    const payTab = 'Payroll_' + month.replace('-', '_');
+    const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+
+    if (body.settings) {
+      const s = body.settings;
+      const setRows = [
+        ['Standard_Work_Days', num_(s.Standard_Work_Days) || 26, 'Days', 'Standard working days per month'],
+        ['OT_Multiplier', num_(s.OT_Multiplier) || 1.5, 'Multiplier', 'Overtime hourly rate multiplier'],
+        ['Full_Attendance_Bonus', num_(s.Full_Attendance_Bonus), 'USD', 'Full monthly attendance bonus'],
+        ['Transport_Allowance', num_(s.Transport_Allowance), 'USD', 'Monthly transportation allowance'],
+        ['Meal_Allowance', num_(s.Meal_Allowance), 'USD', 'Standard monthly meal allowance'],
+        ['Currency', String(s.Currency || 'USD'), 'ISO Code', 'Primary payroll currency'],
+        ['KHR_Exchange_Rate', num_(s.KHR_Exchange_Rate) || 4050, 'KHR/USD', 'Exchange rate for payslip KHR display'],
+        ['Company_Name', String(s.Company_Name || 'KL RISING INDUSTRIAL CO., LTD.'), 'Text', 'Official company name']
+      ];
+      writeTable_(ensureSheet_(ss, TAB_SET, SET_HDR), SET_HDR, setRows, null);
+    }
+
+    const seen = {};
+    const cleanEmps = [];
+    (body.employees || []).forEach(e => {
+      const id = String(e.empId || '').trim();
+      if (id && !seen[id]) { seen[id] = true; cleanEmps.push(e); }
+    });
+
+    const statusById = {};
+    (body.payroll || []).forEach(p => { statusById[String(p.empId)] = p.status || 'Pending'; });
+
+    if (cleanEmps.length > 0) {
+      const empRows = cleanEmps.map((e, i) => {
+        const tb = round2_(num_(e.baseSalary) + num_(e.allowLang) + num_(e.allowSkill) + num_(e.allowResp));
+        return [i + 1, String(e.empId), e.name, e.position, e.startDate || '', e.gender || 'F', round2_(e.baseSalary), round2_(e.allowLang), round2_(e.allowSkill), round2_(e.allowResp), tb, statusById[String(e.empId)] || 'Active'];
+      });
+      writeTable_(ensureSheet_(ss, TAB_EMP, EMP_HDR), EMP_HDR, empRows, null);
+    }
+
+    let sumBase = 0, sumTB = 0, sumPaid = 0, sumAbs = 0, sumLv = 0, sumSk = 0, sumAn = 0, sumOtH = 0;
+    let sumPro = 0, sumOtP = 0, sumAtt = 0, sumTr = 0, sumMl = 0, sumOtM = 0, sumSen = 0, sumBab = 0, sumGr = 0, calcN = 0;
+
+    const payIn = body.payroll || [];
+    if (payIn.length > 0) {
+      const payRows = payIn.map((p, i) => {
+        sumBase += num_(p.baseSalary); sumTB += num_(p.totalBase); sumPaid += num_(p.paidDays);
+        sumAbs += num_(p.absentDays); sumLv += num_(p.leaveDays); sumSk += num_(p.sickDays);
+        sumAn += num_(p.annualDays); sumOtH += num_(p.otHours); sumPro += num_(p.proratedSalary);
+        sumOtP += num_(p.otPay); sumAtt += num_(p.attendanceBonus); sumTr += num_(p.transportAllow);
+        sumMl += num_(p.mealAllow); sumOtM += num_(p.otMeal); sumSen += num_(p.seniorityBonus);
+        sumBab += num_(p.babyAllow); sumGr += num_(p.grandTotal);
+        if (p.status === 'Calculated') calcN++;
+        return [
+          i + 1, String(p.empId), p.name, p.position, round2_(p.baseSalary), round2_(p.totalBase),
+          num_(p.paidDays), num_(p.absentDays), num_(p.leaveDays), num_(p.sickDays), num_(p.annualDays), num_(p.otHours),
+          round2_(p.proratedSalary), round2_(p.otPay), round2_(p.attendanceBonus), round2_(p.transportAllow),
+          round2_(p.mealAllow), round2_(p.otMeal), round2_(p.seniorityBonus), round2_(p.babyAllow),
+          round2_(p.grandTotal), p.status || 'Pending'
+        ];
+      });
+      const payTotal = [
+        '', 'TOTAL', 'សរុបរួម (' + payIn.length + ' នាក់)', '', round2_(sumBase), round2_(sumTB),
+        round2_(sumPaid), round2_(sumAbs), round2_(sumLv), round2_(sumSk), round2_(sumAn), round2_(sumOtH),
+        round2_(sumPro), round2_(sumOtP), round2_(sumAtt), round2_(sumTr), round2_(sumMl), round2_(sumOtM),
+        round2_(sumSen), round2_(sumBab), round2_(sumGr), calcN + '/' + payIn.length + ' Calculated'
+      ];
+      writeTable_(ensureSheet_(ss, payTab, PAY_HDR), PAY_HDR, payRows, payTotal);
+    }
+
+    const depts = body.departments || [];
+    if (depts.length > 0) {
+      let dH = 0, dB = 0, dP = 0, dO = 0, dA = 0, dG = 0;
+      const dRows = depts.map((d, i) => {
+        dH += num_(d.headcount); dB += num_(d.totalBase); dP += num_(d.proratedSalary);
+        dO += num_(d.otPay); dA += num_(d.totalAllowances); dG += num_(d.grandTotal);
+        return [i + 1, d.position, num_(d.headcount), round2_(d.totalBase), round2_(d.proratedSalary), round2_(d.otPay), round2_(d.totalAllowances), round2_(d.grandTotal), round2_(d.avgCost)];
+      });
+      const dTotal = ['', 'TOTAL', dH, round2_(dB), round2_(dP), round2_(dO), round2_(dA), round2_(dG), dH ? round2_(dG / dH) : 0];
+      writeTable_(ensureSheet_(ss, TAB_DEPT, DEPT_HDR), DEPT_HDR, dRows, dTotal);
+    }
+
+    ensureSheet_(ss, TAB_AUDIT, AUD_HDR).appendRow([
+      nowStr, String(body.action || 'FULL_SYNC'), month,
+      String(body.summary || ('Synced ' + cleanEmps.length + ' employees')),
+      cleanEmps.length, round2_(sumGr)
+    ]);
+
+    return { status: 'ok', month: month, syncedEmployees: cleanEmps.length, calculatedTotalUSD: round2_(sumGr), serverTime: nowStr };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function ensureSheet_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#0F172A').setFontColor('#FFFFFF');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function writeTable_(sheet, headers, rows, totalRow) {
+  sheet.clearContents();
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#0F172A').setFontColor('#FFFFFF');
+  sheet.setFrozenRows(1);
+  if (rows.length) sheet.getRange(2, 1, rows.length, headers.length).setValues(rows).setFontWeight('normal').setBackground('#FFFFFF').setFontColor('#0F172A');
+  if (totalRow) sheet.getRange(rows.length + 2, 1, 1, headers.length).setValues([totalRow]).setFontWeight('bold').setBackground('#EFF6FF').setFontColor('#0F172A');
+}
+function readObjs_(sheet) {
+  const vals = sheet.getDataRange().getValues();
+  if (vals.length < 2) return [];
+  const hdrs = vals[0].map(h => String(h).trim());
+  return vals.slice(1).map(r => { const o = {}; hdrs.forEach((h, i) => { o[h] = r[i]; }); return o; });
+}
+function isSummaryRow_(idVal, nameVal) {
+  const id = String(idVal || '').trim().toUpperCase(), nm = String(nameVal || '').trim().toUpperCase();
+  return !id || id === 'TOTAL' || nm.indexOf('TOTAL') === 0 || nm.indexOf('សរុប') === 0;
+}
+function sanitizeMonth_(m) { const s = String(m || '2026-06').trim(); return /^\\d{4}-\\d{2}$/.test(s) ? s : '2026-06'; }
+function fmtDate_(v) { return !v ? '' : (v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v).slice(0, 10)); }
+function num_(v) { const n = Number(v); return isNaN(n) ? 0 : n; }
+function round2_(n) { return Math.round(num_(n) * 100) / 100; }
+function jsonOut_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }`;
+
+    /* =====================================================================
+     * 2. VERIFIED 75-EMPLOYEE BASELINE SEED (JUNE 2026 — $11,210.06)
+     * Columns: [no, empId, name, deptIdx, startDate, gender, base, lang, skill, resp, paid, absent, leave, sick, annual, otHrs, otMeal, seniority, baby]
+     * ===================================================================== */
+    const DEPT_CATALOG = [
+      "គ្រប់គ្រង 行政", "សន្តិសុខ 保安", "កាន់ម៉ាស៊ីន 机台工", "ជាងភ្លើង 电工",
+      "បច្ចេកទេស 技术员", "លាយជ័រ 物料员", "ខ្សែទឹកហូរ 总装", "ពិនិត្យ 品管",
+      "ឃ្លាំង 仓库", "រដ្ឋបាល 行政", "បកប្រែ 翻译", "បាញ់ថ្នាំ 彩浍"
+    ];
+
+    const SEED_75_COMPACT = [
+      [1,"2510001","សំ សច្ចារ",0,"2025-10-01","M",600,300,300,364,26,0,1.25,0,1.25,0.5,0,0,0],
+      [2,"2510004","ស៊ុន ស៊ន",1,"2025-10-21","M",210,0,0,54,25,0,0,0,0,2,0,0,0],
+      [3,"2510005","មាស ជួប",1,"2025-10-21","M",210,0,0,54,26,0,0,0,0,3,0,2,10],
+      [4,"2512007","ជ័យ សុខមុន្នី",2,"2025-12-01","F",210,0,0,0,26,0,0,0,0,2,0,0,0],
+      [5,"2512008","សន តុលា",2,"2025-12-01","M",230,0,0,0,26,0,0,0,0,2,0,0,0],
+      [6,"2512009","ខៀវ សេនសុភក្ដី",3,"2025-12-01","M",210,0,0,138,26,0,0,0,0,2,0,0,0],
+      [7,"2512010","សុក សាភ័ណ្ឌ",2,"2025-12-03","F",230,0,0,0,26,0,0,0,0,2,0,0,0],
+      [8,"2512011","គង់ សាវាន",2,"2025-12-03","F",230,0,0,0,26,0,0,0,0,2,0,0,0],
+      [9,"2512012","នាង ទេវី",4,"2025-12-03","M",320,0,0,0,26,0,0,0,0,2,0,0,0],
+      [10,"2512013","ម៉ាន់ ផល្លា",4,"2025-12-04","M",320,0,0,0,26,0,0,0,0,2,0,0,0],
+      [11,"2512015","ហេង ពិសាល",5,"2025-12-08","M",230,0,0,0,26,0,0,0,0,2,0,0,0],
+      [12,"2512016","នាង ក្តី",5,"2025-12-08","M",230,0,0,0,26,0,0,0,0,2,0,0,0],
+      [13,"2512018","ងួន ស្រីណា",2,"2025-12-08","F",230,0,0,0,26,0,0,0,0,2,0,0,0],
+      [14,"2512019","វៃ រចនា",2,"2025-12-08","F",230,0,0,0,26,0,0,0,0,2,0,0,0],
+      [15,"2512021","ខ្វាន់ សាថុន",2,"2025-12-08","M",210,0,0,0,26,0,0,0,0,2,0,0,0],
+      [16,"2512024","ចក់ ហឿន",6,"2025-12-10","M",300,0,10,10,15,0,5,2,3,0,0,2,10],
+      [17,"2512029","ផាន សាវី",7,"2025-12-10","F",210,0,10,10,26,0,0,0,0,2,0,0,0],
+      [18,"2512034","យស់ ចំប៉ា",2,"2025-12-10","F",210,0,0,0,26,0,0,0,0,2,0,0,0],
+      [19,"2512035","បាត់ សុធា",2,"2025-12-10","M",210,0,0,0,26,0,0,0,0,2,0,0,0],
+      [20,"2512038","ម៉ៅ រស្មី",2,"2025-12-11","M",230,0,0,0,26,0,0,0,0,2,0,0,0],
+      [21,"2512042","អ៊ុង សំខាន់",8,"2025-12-13","M",210,0,20,10,26,0,0,0,0,2,0,0,0],
+      [22,"2512043","រ៉ន សុភី",7,"2025-12-13","F",210,0,10,10,26,0,3,0,3,0,0,0,0],
+      [23,"2512044","កុយ ឆាន់នី",6,"2025-12-15","M",300,0,0,0,26,0,1,0,1,0,0,0,0],
+      [24,"2512045","ប៉ុល ចិន្តា",2,"2025-12-15","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [25,"2512046","រិន ស្រីនីត",9,"2025-12-17","F",210,0,20,34,0,0,0,0,0,0,0,0,0],
+      [26,"2512049","ប៊ុត សៅ",6,"2025-12-19","M",210,0,10,8,0,0,0,0,0,0,0,0,0],
+      [27,"2601057","សឿម ខេត្ត",6,"2026-01-01","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [28,"2601058","ចក់ ស្រី",6,"2026-01-01","F",210,0,0,0,26,0,4,4,0,1,0,0,0],
+      [29,"2601066","ឈឿង ផានវិច្ឆិកា",6,"2026-01-01","M",210,0,10,3,26,0,0,0,0,2,0,2,10],
+      [30,"2601072","នាត ស៊ៀន",6,"2026-01-01","M",210,0,20,10,26,0,1,1,0,0,0,0,0],
+      [31,"2601087","ចាន់ ធឿន",6,"2026-01-02","F",210,0,0,0,26,0,1,1,0,2,0.5,0,0],
+      [32,"2601094","មាស សំអូន",6,"2026-01-03","M",210,0,25,15,0,0,0,0,0,0,0,0,0],
+      [33,"2601097","សុន ពិសី",6,"2026-01-03","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [34,"2601107","ដួង រដ្ឋា",6,"2026-01-05","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [35,"2601108","ឆាន ស្រីនាង",6,"2026-03-12","F",210,0,10,5,0,0,0,0,0,0,0,0,0],
+      [36,"2601117","សុន ស៊ីណា",5,"2026-01-05","M",230,0,0,0,0,0,0,0,0,0,0,0,0],
+      [37,"2601121","ហោ អូន",6,"2026-01-05","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [38,"2601128","វ៉ាត សុភាព",6,"2026-01-05","M",210,0,10,5,0,0,0,0,0,0,0,0,0],
+      [39,"2601132","ឆេន រ៉ាឌី",10,"2026-01-08","F",300,160,100,54,0,0,0,0,0,0,0,0,0],
+      [40,"2601135","យិន សាភី",6,"2026-01-08","F",210,0,0,0,26,0,2,2,0,2,0.5,0,0],
+      [41,"2601137","ស្រី ណី",6,"2026-01-08","F",210,0,0,0,26,0,0,0,1,0,0,0,0],
+      [42,"2601138","ស្រី ឈឹម",6,"2026-01-08","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [43,"2601143","មុំ ប៊ុនធឿន",6,"2026-01-23","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [44,"2601145","ផន ស្រីតូច",6,"2026-01-23","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [45,"2601148","ស្រី ចាន់វាស្នា",6,"2026-01-26","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [46,"2601162","វ៉ន ពៅ",6,"2026-02-03","M",210,0,10,8,0,0,0,0,0,0,0,0,0],
+      [47,"2602166","ងួន សាលាភ",6,"2026-02-04","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [48,"2602167","គ្រឿង វិចិត្រ",6,"2026-02-04","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [49,"2602168","ឃុំ ចំរ៉ើន",6,"2026-02-05","F",210,0,0,0,26,0,0,0,0,0,0,0,0],
+      [50,"2602169","ពៅ ស៊ីថុន",6,"2026-02-06","M",210,0,0,0,26,0,0,0,0,0,0,0,0],
+      [51,"2602172","ដួង រត្ន័ធី",6,"2026-02-09","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [52,"2602173","គង់ គា",6,"2026-02-09","M",210,0,0,0,26,0,0,0,0,0,0,0,0],
+      [53,"2602174","យ៉ុម រុន",6,"2026-02-09","M",210,0,0,0,26,0,0,0,0,0,0,0,0],
+      [54,"2602187","ហឿ ស៊ីវ",6,"2026-02-13","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [55,"2602188","ចាន់ អៀក",6,"2026-02-13","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [56,"2602190","ហ៊ុន ស្រីនុច",6,"2026-02-16","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [57,"2602191","ឌឿ សាមន",6,"2026-02-16","F",210,0,0,0,26,0,0,0,0,2,0.5,0,0],
+      [58,"2602196","ឆោម សុខុន",8,"2026-02-25","M",210,0,20,10,0,0,0,0,0,0,0,0,0],
+      [59,"2603199","ម៉ាន់ សម្បត្តិចរិយា",2,"2026-03-02","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [60,"2603200","តេង សុគា",2,"2026-03-02","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [61,"2603201","ស៊ុន សារីន",2,"2026-03-02","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [62,"2603215","ពេជ សេត",6,"2026-03-12","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [63,"2603226","សូ ថានិត",6,"2026-03-17","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [64,"2603255","រ៉ឹម ស្រីង៉ា",6,"2026-03-23","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [65,"2603256","លី ណាវី",6,"2026-03-23","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [66,"2604272","កែវ រិទ្ធី",1,"2026-04-02","M",210,0,0,54,0,0,0,0,0,0,0,0,0],
+      [67,"2604292","ចាយ ម៉ាក់លីម",6,"2026-04-17","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [68,"2604295","សេង ចំរើន",6,"2026-04-18","M",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [69,"2604306","ស្រី គា",11,"2026-04-18","F",210,0,0,0,26,0,0,0,0,2,0.5,0,0],
+      [70,"2604309","ឆេង ស៊ីថាត",8,"2026-04-20","M",210,0,20,10,0,0,0,0,0,0,0,0,0],
+      [71,"2604319","ស្រឿង ស៊ីថុល",6,"2026-04-20","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [72,"2604326","យ៉ាត សុភាព",6,"2026-04-20","F",210,0,10,3,26,0,0,0,0,0,0,0,0],
+      [73,"2604363","យ៉ង់ និរៈ",1,"2026-05-09","M",210,0,0,54,0,0,0,0,0,0,0,0,0],
+      [74,"2606364","គង់ រ៉នរត្ថា",6,"2026-06-08","F",210,0,0,0,0,0,0,0,0,0,0,0,0],
+      [75,"2606367","សេក សុខដា",7,"2026-06-26","M",210,0,0,0,0,0,0,0,0,0,0,0,0]
+    ];
+
+    const DEFAULT_SETTINGS = {
+      Company_Name: 'KL RISING INDUSTRIAL CO., LTD.',
+      Standard_Work_Days: 26,
+      OT_Multiplier: 1.5,
+      Full_Attendance_Bonus: 10,
+      Transport_Allowance: 13,
+      Meal_Allowance: 15.5,
+      Currency: 'USD',
+      KHR_Exchange_Rate: 4050
+    };
+
+    const STORAGE_KEY = 'KL_RISING_ERP_PROD_V4';
+    const IS_GAS_NATIVE = (typeof google !== 'undefined' && google.script && google.script.run);
+
+    /* =====================================================================
+     * 3. GLOBAL STATE & STORAGE PERSISTENCE
+     * ===================================================================== */
+    let state = {
+      activeModule: 'dashboard',
+      activeMonth: '2026-06',
+      months: ['2026-06'],
+      payrollFilter: 'all',
+      selectedPayslipId: '2510001',
+      settings: { ...DEFAULT_SETTINGS },
+      sheetsConfig: { webAppUrl: '', apiKey: '', autoSync: false, lastSync: '' },
+      employees: [],
+      payrollByMonth: {},
+      auditLogs: []
+    };
+
+    let lastBatchSnapshot = null;
+    let charts = { deptSpend: null, costComp: null, deptAnalytics: null };
+    let autoSyncTimer = null;
+
+    function buildSeedState() {
+      const emps = [];
+      const payJune = {};
+      SEED_75_COMPACT.forEach(r => {
+        emps.push({
+          no: r[0], empId: r[1], name: r[2], position: DEPT_CATALOG[r[3]],
+          startDate: r[4], gender: r[5],
+          baseSalary: r[6], allowLang: r[7], allowSkill: r[8], allowResp: r[9]
+        });
+        payJune[r[1]] = {
+          paidDays: r[10], absentDays: r[11], leaveDays: r[12], sickDays: r[13],
+          annualDays: r[14], otHours: r[15], otMeal: r[16], seniorityBonus: r[17], babyAllow: r[18]
+        };
+      });
+      state.settings = { ...DEFAULT_SETTINGS };
+      state.employees = emps;
+      state.months = ['2026-06'];
+      state.activeMonth = '2026-06';
+      state.payrollByMonth = { '2026-06': payJune };
+      state.selectedPayslipId = emps[0].empId;
+      state.auditLogs = [{
+        time: fmtNow(), action: 'BASELINE_INIT', month: '2026-06',
+        summary: 'ផ្ទុកទិន្នន័យស្តង់ដារ 75 នាក់ (គណនារួច 36 នាក់ = $11,210.06 | លុបជួរស្ទួន និងកែរូបមន្តរួចរាល់)'
+      }];
+      lastBatchSnapshot = null;
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.employees) && parsed.employees.length > 0) {
+            state = {
+              ...state,
+              ...parsed,
+              settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+              sheetsConfig: { ...state.sheetsConfig, ...(parsed.sheetsConfig || {}) }
+            };
+            if (!state.months || !state.months.length) state.months = ['2026-06'];
+            if (!state.payrollByMonth[state.activeMonth]) state.activeMonth = state.months[0];
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('LocalStorage read failed:', err);
+      }
+      buildSeedState();
+    }
+
+    function saveLocalState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
+    }
+
+    function addLocalAudit(action, summary) {
+      state.auditLogs.unshift({ time: fmtNow(), action, month: state.activeMonth, summary });
+      if (state.auditLogs.length > 60) state.auditLogs.length = 60;
+    }
+
+    /* =====================================================================
+     * 4. EXACT PAYROLL FORMULA ENGINE
+     * ===================================================================== */
+    function num(v) { const n = Number(v); return isNaN(n) ? 0 : n; }
+    function round2(n) { return Math.round(num(n) * 100) / 100; }
+    function fmt(n) { return num(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function fmtKHR(usd) { return Math.round(num(usd) * (num(state.settings.KHR_Exchange_Rate) || 4050)).toLocaleString('en-US') + ' ៛'; }
+    function sumBy(arr, key) { return arr.reduce((acc, r) => acc + num(r[key]), 0); }
+    function esc(str) { return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function fmtNow() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+    }
+
+    function getMonthRecord(empId) {
+      if (!state.payrollByMonth[state.activeMonth]) state.payrollByMonth[state.activeMonth] = {};
+      if (!state.payrollByMonth[state.activeMonth][empId]) {
+        state.payrollByMonth[state.activeMonth][empId] = {
+          paidDays: 0, absentDays: 0, leaveDays: 0, sickDays: 0, annualDays: 0,
+          otHours: 0, otMeal: 0, seniorityBonus: 0, babyAllow: 0
+        };
+      }
+      return state.payrollByMonth[state.activeMonth][empId];
+    }
+
+    function calcEmployeePayroll(emp) {
+      const s = state.settings;
+      const p = getMonthRecord(emp.empId);
+      const stdDays = Math.max(1, num(s.Standard_Work_Days) || 26);
+      const totalBase = num(emp.baseSalary) + num(emp.allowLang) + num(emp.allowSkill) + num(emp.allowResp);
+      const paidDays = Math.max(0, num(p.paidDays));
+      const isCalc = paidDays > 0;
+      const factor = isCalc ? (paidDays / stdDays) : 0;
+
+      const proratedSalary  = totalBase * factor;
+      const otPay           = isCalc ? ((num(emp.baseSalary) / stdDays / 8) * (num(s.OT_Multiplier) || 1.5) * num(p.otHours)) : 0;
+      const attendanceBonus = isCalc ? (num(s.Full_Attendance_Bonus) * factor) : 0;
+      const transportAllow  = isCalc ? (num(s.Transport_Allowance) * factor) : 0;
+      const mealAllow       = isCalc ? (num(s.Meal_Allowance) * factor) : 0;
+      const otMeal          = isCalc ? num(p.otMeal) : 0;
+      const seniorityBonus  = isCalc ? num(p.seniorityBonus) : 0;
+      const babyAllow       = isCalc ? num(p.babyAllow) : 0;
+
+      const totalAllowances = attendanceBonus + transportAllow + mealAllow + otMeal + seniorityBonus + babyAllow;
+      const grandTotal      = isCalc ? (proratedSalary + otPay + totalAllowances) : 0;
+      const projectedFull   = totalBase + num(s.Full_Attendance_Bonus) + num(s.Transport_Allowance) + num(s.Meal_Allowance) + num(p.seniorityBonus) + num(p.babyAllow);
+
+      return {
+        ...emp, ...p, totalBase, proratedSalary, otPay, attendanceBonus,
+        transportAllow, mealAllow, totalAllowances, grandTotal,
+        projectedNet: isCalc ? grandTotal : projectedFull,
+        status: isCalc ? 'Calculated' : 'Pending'
+      };
+    }
+
+    function getAllComputed() {
+      return state.employees.map((e, i) => ({ ...calcEmployeePayroll(e), no: i + 1 }));
+    }
+
+    function computeDepartmentsSummary(rows) {
+      const map = {};
+      let grandAll = 0;
+      rows.forEach(r => {
+        grandAll += r.grandTotal;
+        const pos = r.position || 'ផ្សេងៗ';
+        if (!map[pos]) {
+          map[pos] = {
+            position: pos, headcount: 0, calculatedCount: 0, pendingCount: 0,
+            totalBase: 0, proratedSalary: 0, otPay: 0, totalAllowances: 0,
+            grandTotal: 0, projectedTotal: 0
+          };
+        }
+        const d = map[pos];
+        d.headcount++;
+        if (r.status === 'Calculated') d.calculatedCount++; else d.pendingCount++;
+        d.totalBase += r.totalBase;
+        d.proratedSalary += r.proratedSalary;
+        d.otPay += r.otPay;
+        d.totalAllowances += r.totalAllowances;
+        d.grandTotal += r.grandTotal;
+        d.projectedTotal += r.projectedNet;
+      });
+      return Object.values(map).map(d => ({
+        ...d,
+        avgCost: d.calculatedCount ? (d.grandTotal / d.calculatedCount) : 0,
+        sharePct: grandAll > 0 ? (d.grandTotal / grandAll * 100) : 0
+      })).sort((a, b) => b.projectedTotal - a.projectedTotal || b.headcount - a.headcount);
+    }
+
+    function computeTenure(startDateStr) {
+      if (!startDateStr) return '—';
+      const s = new Date(startDateStr);
+      if (isNaN(s.getTime())) return '—';
+      const ref = new Date(state.activeMonth + '-28');
+      const months = (ref.getFullYear() - s.getFullYear()) * 12 + (ref.getMonth() - s.getMonth());
+      if (months <= 0) return '< 1 ខែ';
+      const yrs = Math.floor(months / 12), rem = months % 12;
+      return yrs > 0 ? `${yrs} ឆ្នាំ ${rem} ខែ` : `${rem} ខែ`;
+    }
+
+    /* =====================================================================
+     * 5. UI HELPERS: TOASTS, MODALS, NAVIGATION, PERIOD SWITCHING
+     * ===================================================================== */
+    function showToast(message, type = 'success') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = type === 'error'
+        ? 'bg-rose-900 text-white border-rose-700'
+        : type === 'warning'
+          ? 'bg-amber-900 text-white border-amber-700'
+          : type === 'info'
+            ? 'bg-blue-950 text-white border-blue-700'
+            : 'bg-[#0F172A] text-white border-emerald-500/60';
+      const icon = type === 'error' ? '❌' : type === 'warning' ? '⚠️' : type === 'info' ? 'ℹ️' : '✅';
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-xs sm:text-sm font-medium transition-all duration-300 translate-y-2 opacity-0 ${styles}`;
+      el.innerHTML = `<span class="shrink-0">${icon}</span><span class="leading-snug">${esc(message)}</span>`;
+      box.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function openConfirmDialog(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('confirm-yes-btn').onclick = () => { closeModal('modal-confirm'); onConfirm(); };
+      openModal('modal-confirm');
+    }
+
+    function toggleSidebar(show) {
+      const sb = document.getElementById('erp-sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      sb.classList.toggle('-translate-x-full', !show);
+      bd.classList.toggle('hidden', !show);
+    }
+
+    function switchModule(mod) {
+      state.activeModule = mod;
+      document.querySelectorAll('.module-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById('module-' + mod);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.getAttribute('data-nav') === mod;
+        btn.className = active
+          ? 'nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-semibold bg-[#1E40AF] text-white shadow-md shadow-blue-950/50 transition cursor-pointer'
+          : 'nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition cursor-pointer';
+      });
+
+      renderTopbar();
+      toggleSidebar(false);
+
+      if (mod === 'dashboard') renderDashboard();
+      if (mod === 'employees') renderEmployeesMaster();
+      if (mod === 'payroll') renderPayrollGrid();
+      if (mod === 'payslips') renderPayslipCenter();
+      if (mod === 'departments') renderDepartmentsModule();
+      if (mod === 'settings') renderSettingsForm();
+      if (mod === 'sheetsdb') renderSheetsHubInputs();
+    }
+
+    function handleGlobalSearch(query) {
+      document.getElementById('emp-search').value = query;
+      document.getElementById('payroll-search').value = query;
+      document.getElementById('payslip-search').value = query;
+      if (query.trim().length > 0 && state.activeModule === 'dashboard') {
+        switchModule('payroll');
+      } else {
+        if (state.activeModule === 'employees') renderEmployeesMaster();
+        if (state.activeModule === 'payroll') renderPayrollGrid();
+        if (state.activeModule === 'payslips') renderPayslipSidebar();
+      }
+    }
+
+    function handleMonthSwitch(newMonth) {
+      state.activeMonth = newMonth;
+      if (!state.payrollByMonth[newMonth]) state.payrollByMonth[newMonth] = {};
+      lastBatchSnapshot = null;
+      document.getElementById('btn-undo-batch').classList.add('hidden');
+      saveLocalState();
+      renderAll();
+      showToast(`បានប្តូរទៅខែបើកប្រាក់ខែ ${newMonth} (Payroll_${newMonth.replace('-','_')})`, 'info');
+    }
+
+    function openAddMonthModal() {
+      const last = state.months[state.months.length - 1] || '2026-06';
+      const [y, m] = last.split('-').map(Number);
+      const next = new Date(y, m, 1);
+      document.getElementById('new-month-input').value = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`;
+      openModal('modal-add-month');
+    }
+
+    function handleAddMonth(e) {
+      e.preventDefault();
+      const val = document.getElementById('new-month-input').value;
+      if (!val) return;
+      if (!state.months.includes(val)) { state.months.push(val); state.months.sort(); }
+      if (!state.payrollByMonth[val]) {
+        state.payrollByMonth[val] = {};
+        state.employees.forEach(emp => {
+          state.payrollByMonth[val][emp.empId] = {
+            paidDays: 0, absentDays: 0, leaveDays: 0, sickDays: 0, annualDays: 0,
+            otHours: 0, otMeal: 0, seniorityBonus: 0, babyAllow: 0
+          };
+        });
+      }
+      state.activeMonth = val;
+      closeModal('modal-add-month');
+      addLocalAudit('NEW_MONTH', `បង្កើតតារាងប្រាក់ខែថ្មី Payroll_${val.replace('-','_')} (${state.employees.length} នាក់)`);
+      saveLocalState();
+      triggerAutoSync();
+      renderAll();
+      switchModule('payroll');
+      showToast(`បានបង្កើតខែបើកប្រាក់ខែថ្មី ${val} ដោយជោគជ័យ!`);
+    }
+
+    /* =====================================================================
+     * 6. GOOGLE SHEETS CLOUD SYNC (NATIVE GAS + EXTERNAL WEB APP API)
+     * ===================================================================== */
+    function isCloudConfigured() {
+      return IS_GAS_NATIVE || Boolean((state.sheetsConfig.webAppUrl || '').trim());
+    }
+
+    function updateConnectionUI() {
+      const badge = document.getElementById('sidebar-conn-badge');
+      const syncTxt = document.getElementById('sidebar-last-sync');
+      const dot = document.getElementById('nav-db-dot');
+      const hubPill = document.getElementById('dbhub-status-pill');
+
+      if (IS_GAS_NATIVE) {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span>Native Google Sheets DB';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+        hubPill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        hubPill.textContent = '🟢 ភ្ជាប់ផ្ទាល់ (Apps Script Native)';
+      } else if (state.sheetsConfig.webAppUrl) {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span>Cloud API Connected';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+        hubPill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        hubPill.textContent = '🟢 ភ្ជាប់តាម Web App API';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 text-xs font-bold text-amber-300';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span>Local Preview Mode';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0';
+        hubPill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200';
+        hubPill.textContent = '🟡 Local Preview Mode';
+      }
+      syncTxt.textContent = state.sheetsConfig.lastSync
+        ? ('Sync ចុងក្រោយ៖ ' + state.sheetsConfig.lastSync)
+        : (IS_GAS_NATIVE ? 'រួចរាល់សម្រាប់ទាញពី Google Sheets' : 'មិនទាន់ដាក់ Web App URL');
+    }
+
+    function renderSheetsHubInputs() {
+      document.getElementById('db-webapp-url').value = state.sheetsConfig.webAppUrl || '';
+      document.getElementById('db-api-key').value = state.sheetsConfig.apiKey || '';
+      document.getElementById('db-autosync-check').checked = Boolean(state.sheetsConfig.autoSync);
+      document.getElementById('code-gs-viewer').textContent = PRODUCTION_CODE_GS;
+      updateConnectionUI();
+    }
+
+    function saveSheetsConfig(notify) {
+      state.sheetsConfig.webAppUrl = document.getElementById('db-webapp-url').value.trim();
+      state.sheetsConfig.apiKey = document.getElementById('db-api-key').value.trim();
+      state.sheetsConfig.autoSync = document.getElementById('db-autosync-check').checked;
+      saveLocalState();
+      updateConnectionUI();
+      if (notify) showToast('បានរក្សាទុកការកំណត់ Google Sheets Database រួចរាល់!', 'success');
+    }
+
+    async function testSheetsConnection() {
+      saveSheetsConfig(false);
+      if (!isCloudConfigured()) {
+        showToast('សូមបញ្ចូល Google Apps Script Web App URL ជាមុនសិន!', 'warning');
+        return;
+      }
+      setSyncButtonsBusy(true);
+      try {
+        let data;
+        if (IS_GAS_NATIVE) {
+          data = await new Promise((resolve, reject) => {
+            google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).apiPing();
+          });
+        } else {
+          const url = new URL(state.sheetsConfig.webAppUrl);
+          url.searchParams.set('action', 'ping');
+          if (state.sheetsConfig.apiKey) url.searchParams.set('key', state.sheetsConfig.apiKey);
+          const resp = await fetch(url.toString());
+          data = await resp.json();
+        }
+        if (!data || data.status !== 'ok') throw new Error(data ? data.message : 'Ping failed');
+        state.sheetsConfig.lastSync = data.serverTime || fmtNow();
+        saveLocalState();
+        updateConnectionUI();
+        showToast(`ភ្ជាប់ជោគជ័យជាមួយ "${data.spreadsheetName || 'Google Sheets DB'}" (${data.serverTime})!`, 'success');
+      } catch (err) {
+        showToast('ការសាកល្បងបរាជ័យ៖ ' + err.message, 'error');
+      } finally {
+        setSyncButtonsBusy(false);
+      }
+    }
+
+    async function syncPullFromSheets() {
+      if (!isCloudConfigured()) {
+        showToast('សូមដាក់ Web App URL ក្នុងផ្ទាំង "ភ្ជាប់ Google Sheets DB" ជាមុនសិន!', 'warning');
+        switchModule('sheetsdb');
+        return;
+      }
+      setSyncButtonsBusy(true);
+      try {
+        let data;
+        if (IS_GAS_NATIVE) {
+          data = await new Promise((resolve, reject) => {
+            google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).apiLoadDatabase(state.activeMonth);
+          });
+        } else {
+          const url = new URL(state.sheetsConfig.webAppUrl);
+          url.searchParams.set('api', '1');
+          url.searchParams.set('month', state.activeMonth);
+          if (state.sheetsConfig.apiKey) url.searchParams.set('key', state.sheetsConfig.apiKey);
+          const resp = await fetch(url.toString());
+          data = await resp.json();
+        }
+
+        if (!data || data.status !== 'ok') throw new Error(data ? data.message : 'Invalid server response');
+
+        if (data.settings && Object.keys(data.settings).length > 0) {
+          Object.keys(data.settings).forEach(k => {
+            if (k in state.settings) {
+              state.settings[k] = (k === 'Company_Name' || k === 'Currency')
+                ? String(data.settings[k])
+                : (num(data.settings[k]) || state.settings[k]);
+            }
+          });
+        }
+        if (Array.isArray(data.availableMonths) && data.availableMonths.length > 0) {
+          state.months = Array.from(new Set([...state.months, ...data.availableMonths])).sort();
+        }
+        if (Array.isArray(data.employees) && data.employees.length > 0) {
+          state.employees = data.employees;
+        }
+        if (Array.isArray(data.payroll) && data.payroll.length > 0) {
+          const map = {};
+          data.payroll.forEach(p => { map[String(p.empId)] = p; });
+          state.payrollByMonth[state.activeMonth] = map;
+        }
+        if (Array.isArray(data.auditLogs) && data.auditLogs.length > 0) {
+          state.auditLogs = data.auditLogs;
+        }
+        state.sheetsConfig.lastSync = data.serverTime || fmtNow();
+        addLocalAudit('PULL_SHEETS', `ទាញទិន្នន័យ ${state.employees.length} នាក់ពី Google Sheets (${state.activeMonth})`);
+        saveLocalState();
+        renderAll();
+        showToast(`ទាញទិន្នន័យពី Google Sheets ជោគជ័យ (${state.employees.length} នាក់)!`, 'success');
+      } catch (err) {
+        showToast('មិនអាចទាញទិន្នន័យពី Google Sheets៖ ' + err.message, 'error');
+      } finally {
+        setSyncButtonsBusy(false);
+      }
+    }
+
+    async function syncPushToSheets(silent = false) {
+      if (!isCloudConfigured()) {
+        if (!silent) {
+          showToast('សូមដាក់ Web App URL ក្នុងផ្ទាំង "ភ្ជាប់ Google Sheets DB" ជាមុនសិន!', 'warning');
+          switchModule('sheetsdb');
+        }
+        return;
+      }
+      setSyncButtonsBusy(true);
+      try {
+        const computed = getAllComputed();
+        const departments = computeDepartmentsSummary(computed);
+        const payload = {
+          apiKey: state.sheetsConfig.apiKey || '',
+          action: silent ? 'AUTO_SYNC' : 'FULL_CLOUD_SYNC',
+          month: state.activeMonth,
+          summary: `Push Sync ${computed.length} នាក់ (${state.activeMonth})`,
+          settings: state.settings,
+          employees: state.employees,
+          payroll: computed,
+          departments: departments
+        };
+
+        let res;
+        if (IS_GAS_NATIVE) {
+          res = await new Promise((resolve, reject) => {
+            google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).apiSaveDatabase(payload);
+          });
+        } else {
+          // text/plain avoids CORS preflight OPTIONS errors with Google Apps Script Web App
+          const resp = await fetch(state.sheetsConfig.webAppUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          res = await resp.json();
+        }
+
+        if (!res || res.status !== 'ok') throw new Error(res ? res.message : 'Sync write failed');
+
+        state.sheetsConfig.lastSync = res.serverTime || fmtNow();
+        addLocalAudit('PUSH_SHEETS', `រក្សាទុក ${res.syncedEmployees} នាក់ ($${fmt(res.calculatedTotalUSD)}) ទៅ Google Sheets`);
+        saveLocalState();
+        updateConnectionUI();
+        renderAuditTrail();
+        if (!silent) showToast(`រក្សាទុកទិន្នន័យទាំង 5 Tabs ទៅ Google Sheets ជោគជ័យ!`, 'success');
+      } catch (err) {
+        if (!silent) showToast('កំហុសរក្សាទុកទៅ Google Sheets៖ ' + err.message, 'error');
+      } finally {
+        setSyncButtonsBusy(false);
+      }
+    }
+
+    function triggerAutoSync() {
+      if (!state.sheetsConfig.autoSync || !isCloudConfigured()) return;
+      clearTimeout(autoSyncTimer);
+      autoSyncTimer = setTimeout(() => syncPushToSheets(true), 1500);
+    }
+
+    function setSyncButtonsBusy(busy) {
+      const p1 = document.getElementById('btn-top-pull');
+      const p2 = document.getElementById('btn-top-push');
+      if (p1) { p1.disabled = busy; p1.textContent = busy ? '⏳ កំពុងទាញ...' : '🔄 ទាញពី Sheets'; }
+      if (p2) { p2.disabled = busy; p2.textContent = busy ? '⏳ កំពុង Sync...' : '☁️ រក្សាទុកទៅ Sheets'; }
+    }
+
+    function copyCodeGs() {
+      const ta = document.createElement('textarea');
+      ta.value = PRODUCTION_CODE_GS;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('បានចម្លងកូដ Code.gs ពេញលេញរួចរាល់! សូម Paste ក្នុង Google Apps Script។', 'success');
+      } catch (err) {
+        showToast('មិនអាចចម្លងស្វ័យប្រវត្តិបានទេ សូមជ្រើសរើសកូដដោយដៃ។', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    /* =====================================================================
+     * 7. RENDERING ALL 7 MODULES
+     * ===================================================================== */
+    function renderAll() {
+      renderMonthSelect();
+      populateDeptDropdowns();
+      updateConnectionUI();
+      renderTopbar();
+      renderSidebarBadges();
+      if (state.activeModule === 'dashboard') renderDashboard();
+      if (state.activeModule === 'employees') renderEmployeesMaster();
+      if (state.activeModule === 'payroll') renderPayrollGrid();
+      if (state.activeModule === 'payslips') renderPayslipCenter();
+      if (state.activeModule === 'departments') renderDepartmentsModule();
+      if (state.activeModule === 'settings') renderSettingsForm();
+      if (state.activeModule === 'sheetsdb') renderSheetsHubInputs();
+    }
+
+    function renderMonthSelect() {
+      const sel = document.getElementById('month-selector');
+      sel.innerHTML = state.months.map(m => `<option value="${m}" ${m === state.activeMonth ? 'selected' : ''}>Payroll_${m.replace('-','_')} (${m})</option>`).join('');
+      document.getElementById('nav-sub-payroll').textContent = 'Payroll_' + state.activeMonth.replace('-', '_');
+    }
+
+    function populateDeptDropdowns() {
+      const depts = Array.from(new Set([...DEPT_CATALOG, ...state.employees.map(e => e.position)]));
+      const opts = `<option value="all">គ្រប់ផ្នែក (${depts.length})</option>` + depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+      ['emp-filter-dept', 'payroll-dept-filter'].forEach(id => {
+        const el = document.getElementById(id);
+        const cur = el.value || 'all';
+        el.innerHTML = opts;
+        el.value = cur;
+      });
+      document.getElementById('dept-datalist').innerHTML = depts.map(d => `<option value="${esc(d)}"></option>`).join('');
+    }
+
+    function renderTopbar() {
+      const titles = {
+        dashboard: 'ផ្ទាំងគ្រប់គ្រងប្រតិបត្តិ (Executive Dashboard)',
+        employees: 'បញ្ជីបុគ្គលិកមេ (Employees_Master)',
+        payroll: `គណនាប្រាក់ខែប្រចាំខែ (Payroll_${state.activeMonth.replace('-','_')})`,
+        payslips: 'មជ្ឈមណ្ឌលប័ណ្ណបើកប្រាក់ខែ (Payslips Center)',
+        departments: 'របាយការណ៍វិភាគតាមផ្នែក (Departments_Summary)',
+        settings: 'គោលនយោបាយប្រាក់ខែ (System_Settings)',
+        sheetsdb: 'ភ្ជាប់ Google Sheets Database (Cloud DB Hub)'
+      };
+      document.getElementById('topbar-title').textContent = titles[state.activeModule] || titles.dashboard;
+      document.getElementById('topbar-subtitle').textContent = `${state.settings.Company_Name} • ការិយបរិច្ឆេទ ${state.activeMonth}`;
+    }
+
+    function renderSidebarBadges() {
+      const rows = getAllComputed();
+      const pending = rows.filter(r => r.status === 'Pending').length;
+      const calc = rows.length - pending;
+
+      document.getElementById('nav-badge-emp').textContent = rows.length;
+      document.getElementById('nav-badge-pending').textContent = pending;
+      document.getElementById('pf-count-all').textContent = rows.length;
+      document.getElementById('pf-count-calc').textContent = calc;
+      document.getElementById('pf-count-pend').textContent = pending;
+      document.getElementById('payslip-calc-count').textContent = calc;
+
+      const label = pending > 0
+        ? `⚡ គណនាស្វ័យប្រវត្តិទាំង ${pending} នាក់នៅសល់ (${state.settings.Standard_Work_Days} ថ្ងៃ)`
+        : `✅ បានគណនាគ្រប់ទាំង ${rows.length} នាក់រួចរាល់`;
+
+      ['dash-btn-autocalc', 'btn-payroll-autocalc'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.textContent = label;
+        b.disabled = pending === 0;
+        b.classList.toggle('opacity-55', pending === 0);
+        b.classList.toggle('cursor-not-allowed', pending === 0);
+      });
+    }
+
+    /* ---------- MODULE 1: DASHBOARD ---------- */
+    function renderDashboard() {
+      const rows = getAllComputed();
+      const calcRows = rows.filter(r => r.status === 'Calculated');
+      const pendCount = rows.length - calcRows.length;
+
+      const sumNet = sumBy(rows, 'grandTotal');
+      const sumProj = sumBy(rows, 'projectedNet');
+      const sumTotalBase = sumBy(rows, 'totalBase');
+      const sumBaseOnly = sumBy(rows, 'baseSalary');
+      const sumFixedAllow = sumTotalBase - sumBaseOnly;
+      const sumProrated = sumBy(rows, 'proratedSalary');
+      const sumOt = sumBy(rows, 'otPay');
+      const sumAllow = sumBy(rows, 'totalAllowances');
+      const pct = rows.length ? (calcRows.length / rows.length * 100) : 0;
+
+      document.getElementById('dash-kpi-staff').textContent = rows.length;
+      document.getElementById('dash-kpi-calc-pill').textContent = `គណនារួច ${calcRows.length}`;
+      document.getElementById('dash-kpi-pend-pill').textContent = `នៅសល់ ${pendCount}`;
+      document.getElementById('dash-kpi-netpay').textContent = '$' + fmt(sumNet);
+      document.getElementById('dash-kpi-proj-count').textContent = rows.length;
+      document.getElementById('dash-kpi-projected').textContent = '$' + fmt(sumProj);
+      document.getElementById('dash-kpi-totalbase').textContent = '$' + fmt(sumTotalBase);
+      document.getElementById('dash-kpi-baseonly').textContent = '$' + fmt(sumBaseOnly);
+      document.getElementById('dash-kpi-fixedallow').textContent = '$' + fmt(sumFixedAllow);
+      document.getElementById('dash-kpi-extras').textContent = '$' + fmt(sumOt + sumAllow);
+      document.getElementById('dash-kpi-otonly').textContent = '$' + fmt(sumOt);
+      document.getElementById('dash-kpi-monthlyonly').textContent = '$' + fmt(sumAllow);
+
+      document.getElementById('dash-progress-pct').textContent = pct.toFixed(1) + '%';
+      document.getElementById('dash-progress-bar').style.width = pct + '%';
+      document.getElementById('dash-progress-desc').textContent = pendCount > 0
+        ? `បានគណនារួច ${calcRows.length} នាក់ ក្នុងចំណោម ${rows.length} នាក់ — នៅសល់ ${pendCount} នាក់មិនទាន់បញ្ចូលថ្ងៃធ្វើការ`
+        : `បានគណនាប្រាក់ខែពេញលេញគ្រប់ទាំង ${rows.length} នាក់រួចរាល់! សរុបត្រូវបើក $${fmt(sumNet)}`;
+
+      renderAuditTrail();
+      renderDashboardCharts(rows, sumProrated, sumOt);
+    }
+
+    function renderDashboardCharts(rows, sumProrated, sumOt) {
+      if (typeof Chart === 'undefined') return;
+      const depts = computeDepartmentsSummary(rows);
+
+      if (charts.deptSpend) charts.deptSpend.destroy();
+      charts.deptSpend = new Chart(document.getElementById('chart-dept-spend'), {
+        type: 'bar',
+        data: {
+          labels: depts.map(d => `${d.position} (${d.headcount})`),
+          datasets: [
+            { label: 'គណនារួចបច្ចុប្បន្ន ($)', data: depts.map(d => round2(d.grandTotal)), backgroundColor: '#1E40AF', borderRadius: 5 },
+            { label: 'ប៉ាន់ស្មានពេញខែ ($)', data: depts.map(d => round2(d.projectedTotal)), backgroundColor: '#CBD5E1', borderRadius: 5 }
+          ]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'top' } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+
+      const attSum = sumBy(rows, 'attendanceBonus');
+      const transSum = sumBy(rows, 'transportAllow');
+      const mealSum = sumBy(rows, 'mealAllow') + sumBy(rows, 'otMeal');
+      const bonusSum = sumBy(rows, 'seniorityBonus') + sumBy(rows, 'babyAllow');
+
+      if (charts.costComp) charts.costComp.destroy();
+      charts.costComp = new Chart(document.getElementById('chart-cost-composition'), {
+        type: 'doughnut',
+        data: {
+          labels: ['ប្រាក់ខែមធ្យម', 'ថ្លៃអាហារ', 'ធ្វើដំណើរ', 'ទៀងទាត់', 'ថែមម៉ោង OT', 'អតីតភាព/ទារក'],
+          datasets: [{
+            data: [round2(sumProrated), round2(mealSum), round2(transSum), round2(attSum), round2(sumOt), round2(bonusSum)],
+            backgroundColor: ['#0F172A', '#059669', '#2563EB', '#D97706', '#7C3AED', '#EC4899'],
+            borderWidth: 0
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '64%', plugins: { legend: { display: false } } }
+      });
+
+      document.getElementById('doughnut-legend-stats').innerHTML = [
+        ['ប្រាក់ខែមធ្យម', sumProrated, '#0F172A'],
+        ['ថ្លៃអាហារ', mealSum, '#059669'],
+        ['ធ្វើដំណើរ', transSum, '#2563EB'],
+        ['ទៀងទាត់', attSum, '#D97706'],
+        ['ថែមម៉ោង OT', sumOt, '#7C3AED'],
+        ['អតីតភាព/ទារក', bonusSum, '#EC4899']
+      ].map(([lbl, val, col]) => `
+        <div class="flex items-center justify-between p-1.5 rounded-lg bg-slate-50 border border-slate-100">
+          <span class="flex items-center gap-1.5 truncate"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${col}"></span>${lbl}</span>
+          <strong class="tabular-nums">$${fmt(val)}</strong>
+        </div>
+      `).join('');
+    }
+
+    function renderAuditTrail() {
+      const box = document.getElementById('audit-trail-list');
+      box.innerHTML = state.auditLogs.slice(0, 20).map(a => `
+        <div class="px-5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-slate-50">
+          <div class="min-w-0 flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono-code font-bold shrink-0">${esc(a.action)}</span>
+            <span class="text-slate-800 truncate">${esc(a.summary)}</span>
+          </div>
+          <span class="text-slate-400 tabular-nums shrink-0">${esc(a.time)}</span>
+        </div>
+      `).join('') || '<div class="p-5 text-xs text-slate-400 text-center">មិនទាន់មានកំណត់ត្រា</div>';
+    }
+
+    /* ---------- MODULE 2: EMPLOYEES MASTER ---------- */
+    function renderEmployeesMaster() {
+      const q = (document.getElementById('emp-search').value || '').toLowerCase().trim();
+      const dept = document.getElementById('emp-filter-dept').value;
+      const gen = document.getElementById('emp-filter-gender').value;
+      const st = document.getElementById('emp-filter-status').value;
+
+      const list = getAllComputed().filter(r =>
+        (!q || r.name.toLowerCase().includes(q) || r.empId.toLowerCase().includes(q) || r.position.toLowerCase().includes(q)) &&
+        (dept === 'all' || r.position === dept) &&
+        (gen === 'all' || r.gender === gen) &&
+        (st === 'all' || r.status === st)
+      );
+
+      document.getElementById('emp-master-tbody').innerHTML = list.map(r => `
+        <tr class="hover:bg-blue-50/40 transition">
+          <td class="py-2.5 px-3 text-center tabular-nums text-slate-500">${r.no}</td>
+          <td class="py-2.5 px-3 font-mono-code font-semibold text-slate-800">${esc(r.empId)}</td>
+          <td class="py-2.5 px-3 font-semibold text-slate-900">
+            <button type="button" onclick="openProfileDrawer('${esc(r.empId)}')" class="hover:text-[#1E40AF] hover:underline cursor-pointer text-left">${esc(r.name)}</button>
+          </td>
+          <td class="py-2.5 px-3 text-slate-600">${esc(r.position)}</td>
+          <td class="py-2.5 px-3 text-center tabular-nums text-slate-500">${esc(r.startDate)}</td>
+          <td class="py-2.5 px-3 text-center">${r.gender === 'M' ? '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-bold">M</span>' : '<span class="px-2 py-0.5 rounded bg-pink-50 text-pink-700 text-xs font-bold">F</span>'}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums">$${fmt(r.baseSalary)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums text-slate-500">$${fmt(r.allowLang)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums text-slate-500">$${fmt(r.allowSkill)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums text-slate-500">$${fmt(r.allowResp)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums font-bold text-[#1E40AF]">$${fmt(r.totalBase)}</td>
+          <td class="py-2.5 px-3 text-center">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${r.status === 'Calculated' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">${r.status === 'Calculated' ? 'គណនារួច' : 'នៅសល់'}</span>
+          </td>
+          <td class="py-2.5 px-3 text-center">
+            <div class="inline-flex items-center gap-1">
+              <button type="button" onclick="openProfileDrawer('${esc(r.empId)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer" title="មើលប្រវត្តិ">👁️</button>
+              <button type="button" onclick="openEditEmployeeModal('${esc(r.empId)}')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1E40AF] text-xs font-semibold cursor-pointer" title="កែប្រែ">✏️</button>
+              <button type="button" onclick="confirmDeleteEmployee('${esc(r.empId)}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer" title="លុប">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `).join('') || `<tr><td colspan="13" class="py-8 text-center text-slate-400">រកមិនឃើញបុគ្គលិកដែលត្រូវគ្នាទេ</td></tr>`;
+
+      document.getElementById('emp-master-tfoot').innerHTML = `
+        <tr>
+          <td colspan="6" class="py-3 px-3 text-right">សរុប (${list.length} នាក់)៖</td>
+          <td class="py-3 px-3 text-right tabular-nums">$${fmt(sumBy(list, 'baseSalary'))}</td>
+          <td class="py-3 px-3 text-right tabular-nums">$${fmt(sumBy(list, 'allowLang'))}</td>
+          <td class="py-3 px-3 text-right tabular-nums">$${fmt(sumBy(list, 'allowSkill'))}</td>
+          <td class="py-3 px-3 text-right tabular-nums">$${fmt(sumBy(list, 'allowResp'))}</td>
+          <td class="py-3 px-3 text-right tabular-nums text-[#1E40AF]">$${fmt(sumBy(list, 'totalBase'))}</td>
+          <td colspan="2" class="py-3 px-3"></td>
+        </tr>
+      `;
+    }
+
+    function openAddEmployeeModal() {
+      document.getElementById('emp-modal-heading').textContent = '+ បន្ថែមបុគ្គលិកថ្មី (Add Employee)';
+      document.getElementById('emp-dup-alert').classList.add('hidden');
+      document.getElementById('ef-orig-id').value = '';
+      document.getElementById('ef-empid').value = '';
+      document.getElementById('ef-name').value = '';
+      document.getElementById('ef-position').value = DEPT_CATALOG[6];
+      document.getElementById('ef-gender').value = 'F';
+      document.getElementById('ef-startdate').value = state.activeMonth + '-01';
+      document.getElementById('ef-base').value = 210;
+      document.getElementById('ef-lang').value = 0;
+      document.getElementById('ef-skill').value = 0;
+      document.getElementById('ef-resp').value = 0;
+      openModal('modal-employee');
+    }
+
+    function openEditEmployeeModal(empId) {
+      const emp = state.employees.find(e => e.empId === empId);
+      if (!emp) return;
+      document.getElementById('emp-modal-heading').textContent = `✏️ កែប្រែព័ត៌មានបុគ្គលិក (${emp.empId})`;
+      document.getElementById('emp-dup-alert').classList.add('hidden');
+      document.getElementById('ef-orig-id').value = emp.empId;
+      document.getElementById('ef-empid').value = emp.empId;
+      document.getElementById('ef-name').value = emp.name;
+      document.getElementById('ef-position').value = emp.position;
+      document.getElementById('ef-gender').value = emp.gender;
+      document.getElementById('ef-startdate').value = emp.startDate;
+      document.getElementById('ef-base').value = emp.baseSalary;
+      document.getElementById('ef-lang').value = emp.allowLang;
+      document.getElementById('ef-skill').value = emp.allowSkill;
+      document.getElementById('ef-resp').value = emp.allowResp;
+      openModal('modal-employee');
+    }
+
+    function handleSaveEmployee(e) {
+      e.preventDefault();
+      const origId = document.getElementById('ef-orig-id').value.trim();
+      const empId = document.getElementById('ef-empid').value.trim();
+      const name = document.getElementById('ef-name').value.trim();
+      const position = document.getElementById('ef-position').value.trim();
+      const gender = document.getElementById('ef-gender').value;
+      const startDate = document.getElementById('ef-startdate').value;
+      const baseSalary = Math.max(0, num(document.getElementById('ef-base').value));
+      const allowLang = Math.max(0, num(document.getElementById('ef-lang').value));
+      const allowSkill = Math.max(0, num(document.getElementById('ef-skill').value));
+      const allowResp = Math.max(0, num(document.getElementById('ef-resp').value));
+
+      // Strict Duplicate Emp_ID Guard
+      const dup = state.employees.find(x => x.empId === empId && x.empId !== origId);
+      const alertBox = document.getElementById('emp-dup-alert');
+      if (dup) {
+        alertBox.textContent = `⛔ ទប់ស្កាត់ទិន្នន័យស្ទួន៖ អត្តលេខ "${empId}" មានរួចហើយ (${dup.name} — ${dup.position})! សូមប្រើអត្តលេខផ្សេង។`;
+        alertBox.classList.remove('hidden');
+        return;
+      }
+      alertBox.classList.add('hidden');
+
+      if (origId) {
+        const idx = state.employees.findIndex(x => x.empId === origId);
+        if (idx !== -1) {
+          state.employees[idx] = { ...state.employees[idx], empId, name, position, gender, startDate, baseSalary, allowLang, allowSkill, allowResp };
+          if (origId !== empId) {
+            state.months.forEach(m => {
+              if (state.payrollByMonth[m] && state.payrollByMonth[m][origId]) {
+                state.payrollByMonth[m][empId] = state.payrollByMonth[m][origId];
+                delete state.payrollByMonth[m][origId];
+              }
+            });
+          }
+          addLocalAudit('EDIT_EMP', `កែប្រែព័ត៌មានបុគ្គលិក ${empId} — ${name}`);
+          showToast(`បានកែប្រែព័ត៌មាន ${name} (${empId}) រួចរាល់!`);
+        }
+      } else {
+        state.employees.push({
+          no: state.employees.length + 1, empId, name, position, startDate, gender,
+          baseSalary, allowLang, allowSkill, allowResp
+        });
+        getMonthRecord(empId);
+        addLocalAudit('ADD_EMP', `បន្ថែមបុគ្គលិកថ្មី ${empId} — ${name} (${position})`);
+        showToast(`បានបន្ថែមបុគ្គលិកថ្មី ${name} (${empId}) ដោយជោគជ័យ!`);
+      }
+
+      closeModal('modal-employee');
+      saveLocalState();
+      triggerAutoSync();
+      renderAll();
+    }
+
+    function confirmDeleteEmployee(empId) {
+      const emp = state.employees.find(e => e.empId === empId);
+      if (!emp) return;
+      openConfirmDialog(
+        'លុបបុគ្គលិកចេញពីប្រព័ន្ធ?',
+        `តើអ្នកពិតជាចង់លុប "${emp.name}" (Emp_ID: ${emp.empId}) ចេញពី Employees_Master និងតារាងប្រាក់ខែមែនទេ?`,
+        () => {
+          state.employees = state.employees.filter(e => e.empId !== empId);
+          state.months.forEach(m => { if (state.payrollByMonth[m]) delete state.payrollByMonth[m][empId]; });
+          if (state.selectedPayslipId === empId && state.employees.length) {
+            state.selectedPayslipId = state.employees[0].empId;
+          }
+          addLocalAudit('DELETE_EMP', `លុបបុគ្គលិក ${empId} — ${emp.name}`);
+          saveLocalState();
+          triggerAutoSync();
+          renderAll();
+          showToast(`បានលុបបុគ្គលិក ${emp.name} (${empId}) រួចរាល់!`, 'info');
+        }
+      );
+    }
+
+    function openProfileDrawer(empId) {
+      const r = getAllComputed().find(x => x.empId === empId);
+      if (!r) return;
+      document.getElementById('profile-drawer-body').innerHTML = `
+        <div class="flex items-center gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+          <div class="w-14 h-14 rounded-2xl bg-[#1E40AF] text-white flex items-center justify-center font-extrabold text-xl shrink-0">${esc(r.name.charAt(0))}</div>
+          <div class="min-w-0">
+            <h4 class="text-lg font-bold text-slate-900 truncate">${esc(r.name)}</h4>
+            <p class="text-xs text-slate-600">${esc(r.position)} • <span class="font-mono-code font-bold">${esc(r.empId)}</span></p>
+            <div class="mt-1.5 flex flex-wrap gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${r.status==='Calculated' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${r.status==='Calculated' ? 'គណនារួច' : 'មិនទាន់គិត'}</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800">អតីតភាព៖ ${computeTenure(r.startDate)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl border border-slate-200"><span class="text-slate-500">ថ្ងៃចូលធ្វើការ</span><p class="font-bold text-slate-900 mt-0.5 tabular-nums">${esc(r.startDate)}</p></div>
+          <div class="p-3 rounded-xl border border-slate-200"><span class="text-slate-500">ភេទ</span><p class="font-bold text-slate-900 mt-0.5">${r.gender === 'M' ? 'ប្រុស (M)' : 'ស្រី (F)'}</p></div>
+          <div class="p-3 rounded-xl border border-slate-200"><span class="text-slate-500">ប្រាក់គោល (Base)</span><p class="font-bold text-slate-900 mt-0.5 tabular-nums">$${fmt(r.baseSalary)}</p></div>
+          <div class="p-3 rounded-xl border border-blue-200 bg-blue-50/50"><span class="text-blue-700 font-semibold">សរុបគោល (Total_Base)</span><p class="font-extrabold text-[#1E40AF] mt-0.5 tabular-nums">$${fmt(r.totalBase)}</p></div>
+        </div>
+        <div class="p-4 rounded-2xl border border-slate-200 space-y-2 text-xs">
+          <div class="font-bold text-slate-900 pb-2 border-b border-slate-100">សង្ខេបប្រាក់ខែប្រចាំខែ ${state.activeMonth}</div>
+          <div class="flex justify-between"><span class="text-slate-600">ថ្ងៃធ្វើការ (Paid Days)</span><strong class="tabular-nums">${r.paidDays} / ${state.settings.Standard_Work_Days} ថ្ងៃ</strong></div>
+          <div class="flex justify-between"><span class="text-slate-600">ប្រាក់ខែមធ្យម (Prorated)</span><strong class="tabular-nums">$${fmt(r.proratedSalary)}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-600">ប្រាក់ថែមម៉ោង OT (${r.otHours} ម៉ោង)</span><strong class="tabular-nums">$${fmt(r.otPay)}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-600">ប្រាក់ឧបត្ថម្ភប្រចាំខែសរុប</span><strong class="tabular-nums">$${fmt(r.totalAllowances)}</strong></div>
+          <div class="flex justify-between pt-2 border-t border-slate-200 text-sm"><span class="font-bold text-slate-900">ប្រាក់សុទ្ធត្រូវបើក (Grand Total)</span><strong class="font-extrabold text-emerald-700 tabular-nums">$${fmt(r.grandTotal)}</strong></div>
+          <div class="flex justify-between text-[11px] text-slate-500"><span>សមមូលប្រាក់រៀល (${state.settings.KHR_Exchange_Rate}៛/$)</span><strong class="tabular-nums">${fmtKHR(r.grandTotal)}</strong></div>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="closeModal('modal-profile'); openEditEmployeeModal('${esc(r.empId)}')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 text-[#1E40AF] cursor-pointer">✏️ កែប្រែព័ត៌មាន</button>
+          <button type="button" onclick="closeModal('modal-profile'); jumpToPayslip('${esc(r.empId)}')" class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#059669] hover:bg-emerald-700 text-white cursor-pointer">🧾 មើល Payslip</button>
+        </div>
+      `;
+      openModal('modal-profile');
+    }
+
+    /* ---------- MODULE 3: MONTHLY PAYROLL ENGINE (LIVE INLINE EDITING) ---------- */
+    function setPayrollFilter(f) {
+      state.payrollFilter = f;
+      renderPayrollGrid();
+    }
+
+    function getFilteredPayrollRows() {
+      const q = (document.getElementById('payroll-search').value || '').toLowerCase().trim();
+      const dept = document.getElementById('payroll-dept-filter').value;
+      return getAllComputed().filter(r =>
+        (state.payrollFilter === 'all' || r.status === state.payrollFilter) &&
+        (!q || r.name.toLowerCase().includes(q) || r.empId.toLowerCase().includes(q) || r.position.toLowerCase().includes(q)) &&
+        (dept === 'all' || r.position === dept)
+      );
+    }
+
+    function renderPayrollGrid() {
+      const s = state.settings;
+      document.getElementById('payroll-formula-pill').innerHTML =
+        `រូបមន្តស្តង់ដារ៖ <strong>${s.Standard_Work_Days} ថ្ងៃ</strong> | OT <strong>${s.OT_Multiplier}x</strong> | ទៀងទាត់ <strong>$${fmt(s.Full_Attendance_Bonus)}</strong> | ធ្វើដំណើរ <strong>$${fmt(s.Transport_Allowance)}</strong> | អាហារ <strong>$${fmt(s.Meal_Allowance)}</strong>`;
+
+      document.querySelectorAll('.pfilter-btn').forEach(btn => {
+        const active = btn.getAttribute('data-pfilter') === state.payrollFilter;
+        btn.className = active
+          ? 'pfilter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#0F172A] text-white transition cursor-pointer'
+          : 'pfilter-btn px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+      });
+
+      const list = getFilteredPayrollRows();
+      document.getElementById('payroll-grid-tbody').innerHTML = list.map(r => {
+        const rowBg = r.status === 'Calculated' ? 'bg-white hover:bg-blue-50/40' : 'bg-amber-50/35 hover:bg-amber-50/70';
+        const stickyBg = r.status === 'Calculated' ? 'bg-white' : 'bg-[#FFFDF5]';
+        const inpCls = 'grid-num px-1 py-1 rounded-lg border border-slate-200 bg-white focus:border-[#1E40AF] focus:ring-2 focus:ring-blue-200 focus:outline-none text-xs font-medium';
+
+        return `
+          <tr id="prow-${esc(r.empId)}" class="${rowBg} transition">
+            <td class="py-1.5 px-2 sticky left-0 z-10 ${stickyBg} text-center tabular-nums text-slate-500">${r.no}</td>
+            <td class="py-1.5 px-2 sticky left-[40px] z-10 ${stickyBg} font-mono-code font-semibold text-slate-700">${esc(r.empId)}</td>
+            <td class="py-1.5 px-2.5 sticky left-[120px] z-10 ${stickyBg} border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] font-semibold text-slate-900">
+              <button type="button" onclick="openProfileDrawer('${esc(r.empId)}')" class="hover:text-[#1E40AF] hover:underline cursor-pointer text-left">${esc(r.name)}</button>
+            </td>
+            <td class="py-1.5 px-2.5 text-slate-600 border-r border-slate-200">${esc(r.position)}</td>
+            <td class="py-1.5 px-2 text-right tabular-nums text-slate-600">$${fmt(r.baseSalary)}</td>
+            <td class="py-1.5 px-2 text-right tabular-nums font-bold text-[#1E40AF] border-r border-slate-200">$${fmt(r.totalBase)}</td>
+
+            <td class="py-1 px-1 text-center"><input type="number" step="0.5" min="0" max="31" value="${r.paidDays}" oninput="updatePayrollField('${esc(r.empId)}','paidDays',this.value)" class="${inpCls} font-bold ${r.paidDays>0?'text-emerald-700 border-emerald-300':'text-amber-700 border-amber-300'}" /></td>
+            <td class="py-1 px-1 text-center"><input type="number" step="0.5" min="0" value="${r.absentDays}" oninput="updatePayrollField('${esc(r.empId)}','absentDays',this.value)" class="${inpCls}" /></td>
+            <td class="py-1 px-1 text-center"><input type="number" step="0.25" min="0" value="${r.leaveDays}" oninput="updatePayrollField('${esc(r.empId)}','leaveDays',this.value)" class="${inpCls}" /></td>
+            <td class="py-1 px-1 text-center"><input type="number" step="0.5" min="0" value="${r.sickDays}" oninput="updatePayrollField('${esc(r.empId)}','sickDays',this.value)" class="${inpCls}" /></td>
+            <td class="py-1 px-1 text-center"><input type="number" step="0.25" min="0" value="${r.annualDays}" oninput="updatePayrollField('${esc(r.empId)}','annualDays',this.value)" class="${inpCls}" /></td>
+            <td class="py-1 px-1 text-center"><input type="number" step="0.5" min="0" value="${r.otHours}" oninput="updatePayrollField('${esc(r.empId)}','otHours',this.value)" class="${inpCls}" /></td>
+            <td class="py-1 px-1 text-center"><input type="number" step="0.5" min="0" value="${r.otMeal}" oninput="updatePayrollField('${esc(r.empId)}','otMeal',this.value)" class="${inpCls}" /></td>
+            <td class="py-1 px-1 text-center"><input type="number" step="1" min="0" value="${r.seniorityBonus}" oninput="updatePayrollField('${esc(r.empId)}','seniorityBonus',this.value)" class="${inpCls}" /></td>
+            <td class="py-1 px-1 text-center border-r border-slate-200"><input type="number" step="1" min="0" value="${r.babyAllow}" oninput="updatePayrollField('${esc(r.empId)}','babyAllow',this.value)" class="${inpCls}" /></td>
+
+            <td data-cell="prorated" class="py-1.5 px-2 text-right tabular-nums">$${fmt(r.proratedSalary)}</td>
+            <td data-cell="otPay" class="py-1.5 px-2 text-right tabular-nums">$${fmt(r.otPay)}</td>
+            <td data-cell="attend" class="py-1.5 px-2 text-right tabular-nums">$${fmt(r.attendanceBonus)}</td>
+            <td data-cell="trans" class="py-1.5 px-2 text-right tabular-nums">$${fmt(r.transportAllow)}</td>
+            <td data-cell="meal" class="py-1.5 px-2 text-right tabular-nums">$${fmt(r.mealAllow)}</td>
+            <td data-cell="grandTotal" class="py-1.5 px-2.5 text-right tabular-nums font-extrabold border-r border-slate-200 ${r.status==='Calculated' ? 'text-emerald-700' : 'text-slate-400'}">$${fmt(r.grandTotal)}</td>
+            <td class="py-1.5 px-2 text-center">
+              <button type="button" onclick="jumpToPayslip('${esc(r.empId)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#1E40AF] hover:text-white text-slate-700 text-[11px] font-semibold transition cursor-pointer">🧾 ប័ណ្ណ</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="22" class="py-8 text-center text-slate-400">គ្មានទិន្នន័យត្រូវគ្នានឹងតម្រងនេះទេ</td></tr>`;
+
+      renderPayrollFooter(list);
+    }
+
+    function renderPayrollFooter(list) {
+      document.getElementById('payroll-grid-tfoot').innerHTML = `
+        <tr>
+          <td colspan="4" class="py-2.5 px-3 sticky left-0 z-20 bg-slate-100 border-r border-slate-300">សរុប (${list.length} នាក់)</td>
+          <td class="py-2.5 px-2 text-right tabular-nums">$${fmt(sumBy(list, 'baseSalary'))}</td>
+          <td class="py-2.5 px-2 text-right tabular-nums text-[#1E40AF] border-r border-slate-300">$${fmt(sumBy(list, 'totalBase'))}</td>
+          <td class="py-2.5 px-1 text-center tabular-nums">${round2(sumBy(list, 'paidDays'))}</td>
+          <td class="py-2.5 px-1 text-center tabular-nums">${round2(sumBy(list, 'absentDays'))}</td>
+          <td class="py-2.5 px-1 text-center tabular-nums">${round2(sumBy(list, 'leaveDays'))}</td>
+          <td class="py-2.5 px-1 text-center tabular-nums">${round2(sumBy(list, 'sickDays'))}</td>
+          <td class="py-2.5 px-1 text-center tabular-nums">${round2(sumBy(list, 'annualDays'))}</td>
+          <td class="py-2.5 px-1 text-center tabular-nums">${round2(sumBy(list, 'otHours'))}</td>
+          <td class="py-2.5 px-1 text-center tabular-nums">$${fmt(sumBy(list, 'otMeal'))}</td>
+          <td class="py-2.5 px-1 text-center tabular-nums">$${fmt(sumBy(list, 'seniorityBonus'))}</td>
+          <td class="py-2.5 px-1 text-center tabular-nums border-r border-slate-300">$${fmt(sumBy(list, 'babyAllow'))}</td>
+          <td class="py-2.5 px-2 text-right tabular-nums">$${fmt(sumBy(list, 'proratedSalary'))}</td>
+          <td class="py-2.5 px-2 text-right tabular-nums">$${fmt(sumBy(list, 'otPay'))}</td>
+          <td class="py-2.5 px-2 text-right tabular-nums">$${fmt(sumBy(list, 'attendanceBonus'))}</td>
+          <td class="py-2.5 px-2 text-right tabular-nums">$${fmt(sumBy(list, 'transportAllow'))}</td>
+          <td class="py-2.5 px-2 text-right tabular-nums">$${fmt(sumBy(list, 'mealAllow'))}</td>
+          <td class="py-2.5 px-2.5 text-right tabular-nums text-emerald-700 border-r border-slate-300">$${fmt(sumBy(list, 'grandTotal'))}</td>
+          <td class="py-2.5 px-2"></td>
+        </tr>
+      `;
+    }
+
+    /** Updates row cells in-place without re-creating input elements so keyboard focus is preserved! */
+    function updatePayrollField(empId, field, rawVal) {
+      const rec = getMonthRecord(empId);
+      rec[field] = Math.max(0, num(rawVal));
+      saveLocalState();
+      triggerAutoSync();
+
+      const emp = state.employees.find(e => e.empId === empId);
+      if (!emp) return;
+      const calc = calcEmployeePayroll(emp);
+      const tr = document.getElementById('prow-' + empId);
+      if (tr) {
+        tr.querySelector('[data-cell="prorated"]').textContent = '$' + fmt(calc.proratedSalary);
+        tr.querySelector('[data-cell="otPay"]').textContent = '$' + fmt(calc.otPay);
+        tr.querySelector('[data-cell="attend"]').textContent = '$' + fmt(calc.attendanceBonus);
+        tr.querySelector('[data-cell="trans"]').textContent = '$' + fmt(calc.transportAllow);
+        tr.querySelector('[data-cell="meal"]').textContent = '$' + fmt(calc.mealAllow);
+        const gt = tr.querySelector('[data-cell="grandTotal"]');
+        gt.textContent = '$' + fmt(calc.grandTotal);
+        gt.className = `py-1.5 px-2.5 text-right tabular-nums font-extrabold border-r border-slate-200 ${calc.status==='Calculated' ? 'text-emerald-700' : 'text-slate-400'}`;
+      }
+      renderSidebarBadges();
+      renderPayrollFooter(getFilteredPayrollRows());
+    }
+
+    function autoCalculateRemaining() {
+      const stdDays = num(state.settings.Standard_Work_Days) || 26;
+      const pendingEmps = state.employees.filter(e => num(getMonthRecord(e.empId).paidDays) <= 0);
+      if (!pendingEmps.length) {
+        showToast('បុគ្គលិកទាំងអស់ត្រូវបានគណនាប្រាក់ខែរួចរាល់ហើយ!', 'info');
+        return;
+      }
+
+      // Save deep snapshot for Undo Batch
+      lastBatchSnapshot = JSON.parse(JSON.stringify(state.payrollByMonth[state.activeMonth] || {}));
+
+      pendingEmps.forEach(e => {
+        getMonthRecord(e.empId).paidDays = stdDays;
+      });
+
+      document.getElementById('btn-undo-batch').classList.remove('hidden');
+      const totalAfter = sumBy(getAllComputed(), 'grandTotal');
+      addLocalAudit('BATCH_CALC', `គណនាស្វ័យប្រវត្តិ ${pendingEmps.length} នាក់ (${stdDays} ថ្ងៃ) → សរុបរួម $${fmt(totalAfter)}`);
+      saveLocalState();
+      triggerAutoSync();
+      renderAll();
+      showToast(`គណនាស្វ័យប្រវត្តិទាំង ${pendingEmps.length} នាក់ (${stdDays} ថ្ងៃ) រួចរាល់! សរុបប្រាក់ខែ៖ $${fmt(totalAfter)}`, 'success');
+    }
+
+    function undoLastBatchRun() {
+      if (!lastBatchSnapshot) return;
+      state.payrollByMonth[state.activeMonth] = lastBatchSnapshot;
+      lastBatchSnapshot = null;
+      document.getElementById('btn-undo-batch').classList.add('hidden');
+      addLocalAudit('UNDO_BATCH', `ត្រឡប់ក្រោយការគណនាស្វ័យប្រវត្តិខែ ${state.activeMonth}`);
+      saveLocalState();
+      triggerAutoSync();
+      renderAll();
+      showToast('បានត្រឡប់ទិន្នន័យមុនការគណនាស្វ័យប្រវត្តិរួចរាល់!', 'info');
+    }
+
+    function openAuditCheckModal() {
+      const rows = getAllComputed();
+      const stdDays = num(state.settings.Standard_Work_Days) || 26;
+
+      // Scan 1: Duplicate Emp_IDs
+      const seen = {}, dups = [];
+      state.employees.forEach(e => { if (seen[e.empId]) dups.push(e.empId); seen[e.empId] = true; });
+      // Scan 2: Paid days exceeding standard work days
+      const overDays = rows.filter(r => r.paidDays > stdDays);
+      // Scan 3: Negative values
+      const negatives = rows.filter(r => r.baseSalary < 0 || r.paidDays < 0 || r.otHours < 0 || r.grandTotal < 0);
+      // Scan 4: Pending staff
+      const pending = rows.filter(r => r.status === 'Pending');
+
+      const card = (ok, title, detail) => `
+        <div class="p-3.5 rounded-xl border ${ok ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900' : 'bg-amber-50/80 border-amber-200 text-amber-900'} flex items-start gap-3">
+          <span class="text-base shrink-0">${ok ? '✅' : '⚠️'}</span>
+          <div>
+            <p class="font-bold">${title}</p>
+            <p class="text-xs opacity-85 mt-0.5">${detail}</p>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('audit-modal-body').innerHTML = `
+        ${card(dups.length === 0, `ការត្រួតពិនិត្យអត្តលេខស្ទួន (Duplicate Emp_ID Check)`, dups.length === 0 ? `គ្មានអត្តលេខស្ទួនទេ — បុគ្គលិកសុទ្ធទាំង ${rows.length} នាក់មានអត្តលេខផ្សេងគ្នា 100%។` : `រកឃើញអត្តលេខស្ទួន៖ ${dups.join(', ')}`)}
+        ${card(overDays.length === 0, `ការត្រួតពិនិត្យថ្ងៃធ្វើការលើសស្តង់ដារ (> ${stdDays} ថ្ងៃ)`, overDays.length === 0 ? `ត្រឹមត្រូវ 100% — គ្មានបុគ្គលិកណាម្នាក់មាន Paid_Days លើស ${stdDays} ថ្ងៃទេ។` : `រកឃើញ ${overDays.length} នាក់៖ ${overDays.map(x => x.name + ' (' + x.paidDays + 'ថ្ងៃ)').join(', ')}`)}
+        ${card(negatives.length === 0, `ការត្រួតពិនិត្យតម្លៃអវិជ្ជមាន (Negative Value Check)`, negatives.length === 0 ? `ត្រឹមត្រូវ 100% — គ្មានតួលេខអវិជ្ជមានក្នុងប្រាក់ខែ ឬម៉ោង OT ទេ។` : `រកឃើញ ${negatives.length} ជួរមានតម្លៃអវិជ្ជមាន។`)}
+        ${card(pending.length === 0, `ស្ថានភាពការគណនាប្រចាំខែ ${state.activeMonth}`, pending.length === 0 ? `បានគណនាគ្រប់ទាំង ${rows.length} នាក់រួចរាល់ (សរុប $${fmt(sumBy(rows, 'grandTotal'))})។` : `នៅសល់ ${pending.length} នាក់មិនទាន់បញ្ចូលថ្ងៃធ្វើការ (Paid_Days = 0)។ អ្នកអាចចុច "⚡ គណនាស្វ័យប្រវត្តិ" ដើម្បីបំពេញ ${stdDays} ថ្ងៃ។`)}
+      `;
+      openModal('modal-audit');
+    }
+
+    /* ---------- MODULE 4: PAYSLIPS CENTER & TRILINGUAL PRINT ---------- */
+    function jumpToPayslip(empId) {
+      state.selectedPayslipId = empId;
+      switchModule('payslips');
+    }
+
+    function renderPayslipCenter() {
+      renderPayslipSidebar();
+      renderSelectedPayslipPreview();
+    }
+
+    function renderPayslipSidebar() {
+      const q = (document.getElementById('payslip-search').value || '').toLowerCase().trim();
+      const list = getAllComputed().filter(r =>
+        !q || r.name.toLowerCase().includes(q) || r.empId.toLowerCase().includes(q) || r.position.toLowerCase().includes(q)
+      );
+      document.getElementById('payslip-emp-list').innerHTML = list.map(r => {
+        const active = r.empId === state.selectedPayslipId;
+        return `
+          <button type="button" onclick="state.selectedPayslipId='${esc(r.empId)}'; renderPayslipCenter();" class="w-full text-left px-4 py-3 flex items-center justify-between gap-2 transition cursor-pointer ${active ? 'bg-blue-50 border-l-4 border-[#1E40AF]' : 'hover:bg-slate-50'}">
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${esc(r.name)}</p>
+              <p class="text-[11px] text-slate-500 truncate font-mono-code">${esc(r.empId)} • ${esc(r.position)}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-xs font-extrabold tabular-nums ${r.status==='Calculated' ? 'text-emerald-700' : 'text-slate-400'}">$${fmt(r.grandTotal)}</p>
+              <span class="text-[10px] font-semibold ${r.status==='Calculated' ? 'text-emerald-600' : 'text-amber-600'}">${r.status==='Calculated' ? 'គណនារួច' : 'នៅសល់'}</span>
+            </div>
+          </button>
+        `;
+      }).join('') || '<div class="p-4 text-xs text-slate-400 text-center">រកមិនឃើញបុគ្គលិក</div>';
+    }
+
+    function buildPayslipHTML(r) {
+      const s = state.settings;
+      return `
+        <div class="print-avoid-break border border-slate-300 rounded-2xl p-6 sm:p-8 bg-white text-slate-900 space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b-2 border-[#0F172A]">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold tracking-tight text-[#0F172A]">${esc(s.Company_Name)}</h2>
+              <p class="text-xs sm:text-sm font-semibold text-[#1E40AF] mt-0.5">ប័ណ្ណបើកប្រាក់ខែ • 工资条 • OFFICIAL PAYSLIP</p>
+            </div>
+            <div class="text-right text-xs space-y-0.5">
+              <p class="font-bold text-slate-800">ការិយបរិច្ឆេទ / Period: <span class="tabular-nums">${esc(state.activeMonth)}</span></p>
+              <p class="text-slate-500">អត្តលេខ / Emp_ID: <strong class="font-mono-code text-slate-900">${esc(r.empId)}</strong></p>
+              <p class="text-slate-500">រូបិយប័ណ្ណ: ${esc(s.Currency)} (1 USD = ${num(s.KHR_Exchange_Rate).toLocaleString()} ៛)</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+            <div><span class="text-slate-500 block">ឈ្មោះ / 姓名 / Name</span><strong class="text-sm text-slate-900">${esc(r.name)}</strong></div>
+            <div><span class="text-slate-500 block">មុខងារ / 职位 / Position</span><strong class="text-slate-900">${esc(r.position)}</strong></div>
+            <div><span class="text-slate-500 block">ថ្ងៃចូល / 入职 / Start</span><strong class="tabular-nums">${esc(r.startDate)}</strong></div>
+            <div><span class="text-slate-500 block">ថ្ងៃធ្វើការ / 出勤 / Paid</span><strong class="tabular-nums text-[#1E40AF]">${r.paidDays} / ${s.Standard_Work_Days} ថ្ងៃ</strong></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+              <div class="bg-[#0F172A] text-white px-3.5 py-2 font-bold">១. ប្រាក់ខែគោល និងវត្តមាន (Base &amp; Attendance)</div>
+              <div class="p-3.5 space-y-2">
+                <div class="flex justify-between"><span>ប្រាក់ខែគោល / 底薪 / Base</span><strong class="tabular-nums">$${fmt(r.baseSalary)}</strong></div>
+                <div class="flex justify-between"><span>ប្រាក់ភាសា / 语言 / Language</span><span class="tabular-nums">$${fmt(r.allowLang)}</span></div>
+                <div class="flex justify-between"><span>ប្រាក់ជំនាញ / 技能 / Skill</span><span class="tabular-nums">$${fmt(r.allowSkill)}</span></div>
+                <div class="flex justify-between"><span>ប្រាក់ភារៈកិច្ច / 责任 / Resp.</span><span class="tabular-nums">$${fmt(r.allowResp)}</span></div>
+                <div class="flex justify-between pt-2 border-t border-slate-200 font-bold text-[#1E40AF]"><span>សរុបប្រាក់គោល (Total Base)</span><span class="tabular-nums">$${fmt(r.totalBase)}</span></div>
+                <div class="flex justify-between text-[11px] text-slate-500 pt-1"><span>អវត្តមាន: ${r.absentDays} | ច្បាប់: ${r.leaveDays} | ឈឺ: ${r.sickDays} | ប្រចាំឆ្នាំ: ${r.annualDays}</span></div>
+              </div>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+              <div class="bg-[#1E40AF] text-white px-3.5 py-2 font-bold">២. ប្រាក់ត្រូវបើកប្រចាំខែ (Monthly Earnings)</div>
+              <div class="p-3.5 space-y-2">
+                <div class="flex justify-between"><span>ប្រាក់ខែមធ្យម / 薪资 / Prorated</span><strong class="tabular-nums">$${fmt(r.proratedSalary)}</strong></div>
+                <div class="flex justify-between"><span>ថែមម៉ោង OT (${r.otHours}h × ${s.OT_Multiplier}x)</span><span class="tabular-nums">$${fmt(r.otPay)}</span></div>
+                <div class="flex justify-between"><span>ប្រាក់ទៀងទាត់ / 全勤奖 / Attend</span><span class="tabular-nums">$${fmt(r.attendanceBonus)}</span></div>
+                <div class="flex justify-between"><span>សោហ៊ុយធ្វើដំណើរ / 车资 / Trans</span><span class="tabular-nums">$${fmt(r.transportAllow)}</span></div>
+                <div class="flex justify-between"><span>ថ្លៃអាហារ / 餐费 / Meal (+OT $${fmt(r.otMeal)})</span><span class="tabular-nums">$${fmt(r.mealAllow + r.otMeal)}</span></div>
+                <div class="flex justify-between"><span>អតីតភាព &amp; ទារក / 年资 &amp; 婴儿</span><span class="tabular-nums">$${fmt(r.seniorityBonus + r.babyAllow)}</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-emerald-50 border-2 border-emerald-600 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-bold text-emerald-800 uppercase">ប្រាក់សុទ្ធត្រូវទទួលបាន • 实发工资 • NET PAYABLE</p>
+              <p class="text-xs text-emerald-700 mt-0.5">សមមូលប្រាក់រៀល (KHR): <strong class="tabular-nums">${fmtKHR(r.grandTotal)}</strong></p>
+            </div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-emerald-800 tabular-nums">$${fmt(r.grandTotal)}</div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-4 pt-6 text-center text-xs text-slate-600">
+            <div><div class="h-10 border-b border-dashed border-slate-400 mb-1.5"></div><p class="font-semibold">រៀបចំដោយ / 制表人</p><p class="text-[10px]">HR &amp; Payroll Officer</p></div>
+            <div><div class="h-10 border-b border-dashed border-slate-400 mb-1.5"></div><p class="font-semibold">អនុម័តដោយ / 审批人</p><p class="text-[10px]">Factory Manager</p></div>
+            <div><div class="h-10 border-b border-dashed border-slate-400 mb-1.5"></div><p class="font-semibold">ហត្ថលេខាអ្នកទទួល / 签收</p><p class="text-[10px]">${esc(r.name)}</p></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSelectedPayslipPreview() {
+      const r = getAllComputed().find(x => x.empId === state.selectedPayslipId) || getAllComputed()[0];
+      const box = document.getElementById('payslip-preview-container');
+      if (!r) { box.innerHTML = '<p class="text-sm text-slate-400 text-center py-10">គ្មានទិន្នន័យបុគ្គលិក</p>'; return; }
+      box.innerHTML = buildPayslipHTML(r);
+    }
+
+    function printSelectedPayslip() {
+      const r = getAllComputed().find(x => x.empId === state.selectedPayslipId);
+      if (!r) return;
+      document.getElementById('print-area').innerHTML = buildPayslipHTML(r);
+      window.print();
+    }
+
+    function batchPrintAllCalculatedPayslips() {
+      const calcRows = getAllComputed().filter(r => r.status === 'Calculated');
+      if (!calcRows.length) {
+        showToast('គ្មានបុគ្គលិកដែលបានគណនារួចសម្រាប់បោះពុម្ពទេ!', 'warning');
+        return;
+      }
+      document.getElementById('print-area').innerHTML = calcRows.map((r, i) =>
+        `<div class="${i < calcRows.length - 1 ? 'print-page-break' : ''} mb-6">${buildPayslipHTML(r)}</div>`
+      ).join('');
+      window.print();
+    }
+
+    function printPayrollRegister() {
+      const list = getFilteredPayrollRows();
+      const s = state.settings;
+      document.getElementById('print-area').innerHTML = `
+        <div class="space-y-4 text-slate-900">
+          <div class="text-center border-b-2 border-slate-900 pb-3">
+            <h1 class="text-lg font-extrabold">${esc(s.Company_Name)}</h1>
+            <p class="text-sm font-bold">តារាងបើកប្រាក់ខែប្រចាំខែ ${esc(state.activeMonth)} — OFFICIAL PAYROLL REGISTER (${list.length} នាក់)</p>
+          </div>
+          <table class="w-full text-[10px] border-collapse border border-slate-400">
+            <thead>
+              <tr class="bg-slate-200">
+                <th class="border border-slate-400 p-1">ល.រ</th>
+                <th class="border border-slate-400 p-1">Emp_ID</th>
+                <th class="border border-slate-400 p-1 text-left">គោត្តនាម និងនាម</th>
+                <th class="border border-slate-400 p-1 text-left">មុខងារ</th>
+                <th class="border border-slate-400 p-1 text-right">Total Base</th>
+                <th class="border border-slate-400 p-1">Paid</th>
+                <th class="border border-slate-400 p-1 text-right">Prorated</th>
+                <th class="border border-slate-400 p-1 text-right">OT Pay</th>
+                <th class="border border-slate-400 p-1 text-right">Allowances</th>
+                <th class="border border-slate-400 p-1 text-right">Grand Total</th>
+                <th class="border border-slate-400 p-1">ហត្ថលេខា</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(r => `
+                <tr>
+                  <td class="border border-slate-400 p-1 text-center">${r.no}</td>
+                  <td class="border border-slate-400 p-1 text-center font-mono-code">${esc(r.empId)}</td>
+                  <td class="border border-slate-400 p-1 font-semibold">${esc(r.name)}</td>
+                  <td class="border border-slate-400 p-1">${esc(r.position)}</td>
+                  <td class="border border-slate-400 p-1 text-right tabular-nums">$${fmt(r.totalBase)}</td>
+                  <td class="border border-slate-400 p-1 text-center tabular-nums">${r.paidDays}</td>
+                  <td class="border border-slate-400 p-1 text-right tabular-nums">$${fmt(r.proratedSalary)}</td>
+                  <td class="border border-slate-400 p-1 text-right tabular-nums">$${fmt(r.otPay)}</td>
+                  <td class="border border-slate-400 p-1 text-right tabular-nums">$${fmt(r.totalAllowances)}</td>
+                  <td class="border border-slate-400 p-1 text-right font-bold tabular-nums">$${fmt(r.grandTotal)}</td>
+                  <td class="border border-slate-400 p-1"></td>
+                </tr>
+              `).join('')}
+            </tbody>
+            <tfoot>
+              <tr class="bg-slate-100 font-bold">
+                <td colspan="4" class="border border-slate-400 p-1.5 text-right">សរុបរួម (${list.length} នាក់)៖</td>
+                <td class="border border-slate-400 p-1.5 text-right tabular-nums">$${fmt(sumBy(list, 'totalBase'))}</td>
+                <td class="border border-slate-400 p-1.5 text-center">${round2(sumBy(list, 'paidDays'))}</td>
+                <td class="border border-slate-400 p-1.5 text-right tabular-nums">$${fmt(sumBy(list, 'proratedSalary'))}</td>
+                <td class="border border-slate-400 p-1.5 text-right tabular-nums">$${fmt(sumBy(list, 'otPay'))}</td>
+                <td class="border border-slate-400 p-1.5 text-right tabular-nums">$${fmt(sumBy(list, 'totalAllowances'))}</td>
+                <td class="border border-slate-400 p-1.5 text-right tabular-nums">$${fmt(sumBy(list, 'grandTotal'))}</td>
+                <td class="border border-slate-400 p-1.5"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `;
+      window.print();
+    }
+
+    /* ---------- MODULE 5: DEPARTMENTS ANALYTICS ---------- */
+    function renderDepartmentsModule() {
+      const rows = getAllComputed();
+      const depts = computeDepartmentsSummary(rows);
+
+      if (typeof Chart !== 'undefined') {
+        if (charts.deptAnalytics) charts.deptAnalytics.destroy();
+        charts.deptAnalytics = new Chart(document.getElementById('chart-dept-analytics'), {
+          type: 'bar',
+          data: {
+            labels: depts.map(d => d.position),
+            datasets: [
+              { label: 'Total Base ($)', data: depts.map(d => round2(d.totalBase)), backgroundColor: '#94A3B8', borderRadius: 5 },
+              { label: 'គណនារួចបច្ចុប្បន្ន ($)', data: depts.map(d => round2(d.grandTotal)), backgroundColor: '#1E40AF', borderRadius: 5 },
+              { label: 'ប៉ាន់ស្មានពេញខែ ($)', data: depts.map(d => round2(d.projectedTotal)), backgroundColor: '#059669', borderRadius: 5 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { y: { beginAtZero: true } } }
+        });
+      }
+
+      document.getElementById('dept-analytics-tbody').innerHTML = depts.map((d, i) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 text-center tabular-nums text-slate-500">${i + 1}</td>
+          <td class="py-2.5 px-3 font-bold text-slate-900">${esc(d.position)}</td>
+          <td class="py-2.5 px-3 text-center font-bold tabular-nums">${d.headcount}</td>
+          <td class="py-2.5 px-3 text-center text-xs tabular-nums">
+            <span class="text-emerald-700 font-bold">${d.calculatedCount}</span> / <span class="text-amber-600 font-bold">${d.pendingCount}</span>
+          </td>
+          <td class="py-2.5 px-3 text-right tabular-nums">$${fmt(d.totalBase)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums">$${fmt(d.proratedSalary)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums">$${fmt(d.otPay)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums">$${fmt(d.totalAllowances)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums font-extrabold text-emerald-700">$${fmt(d.grandTotal)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums text-slate-600">$${fmt(d.avgCost)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums font-semibold text-[#1E40AF]">${d.sharePct.toFixed(1)}%</td>
+        </tr>
+      `).join('');
+
+      const totHead = sumBy(depts, 'headcount');
+      const totGrand = sumBy(depts, 'grandTotal');
+      const totCalc = sumBy(depts, 'calculatedCount');
+      document.getElementById('dept-analytics-tfoot').innerHTML = `
+        <tr>
+          <td colspan="2" class="py-3 px-3 text-right">សរុបទាំង ${depts.length} ផ្នែក៖</td>
+          <td class="py-3 px-3 text-center tabular-nums">${totHead}</td>
+          <td class="py-3 px-3 text-center tabular-nums">${totCalc} / ${totHead - totCalc}</td>
+          <td class="py-3 px-3 text-right tabular-nums">$${fmt(sumBy(depts, 'totalBase'))}</td>
+          <td class="py-3 px-3 text-right tabular-nums">$${fmt(sumBy(depts, 'proratedSalary'))}</td>
+          <td class="py-3 px-3 text-right tabular-nums">$${fmt(sumBy(depts, 'otPay'))}</td>
+          <td class="py-3 px-3 text-right tabular-nums">$${fmt(sumBy(depts, 'totalAllowances'))}</td>
+          <td class="py-3 px-3 text-right tabular-nums text-emerald-700">$${fmt(totGrand)}</td>
+          <td class="py-3 px-3 text-right tabular-nums">$${fmt(totCalc ? totGrand / totCalc : 0)}</td>
+          <td class="py-3 px-3 text-right tabular-nums">100.0%</td>
+        </tr>
+      `;
+    }
+
+    /* ---------- MODULE 6: SYSTEM SETTINGS ---------- */
+    function renderSettingsForm() {
+      const s = state.settings;
+      document.getElementById('set-workdays').value = s.Standard_Work_Days;
+      document.getElementById('set-otmult').value = s.OT_Multiplier;
+      document.getElementById('set-attend').value = s.Full_Attendance_Bonus;
+      document.getElementById('set-trans').value = s.Transport_Allowance;
+      document.getElementById('set-meal').value = s.Meal_Allowance;
+      document.getElementById('set-khr').value = s.KHR_Exchange_Rate;
+      document.getElementById('set-currency').value = s.Currency;
+      document.getElementById('set-company').value = s.Company_Name;
+    }
+
+    function saveSystemSettings(e) {
+      e.preventDefault();
+      state.settings = {
+        Standard_Work_Days: Math.max(1, num(document.getElementById('set-workdays').value) || 26),
+        OT_Multiplier: Math.max(1, num(document.getElementById('set-otmult').value) || 1.5),
+        Full_Attendance_Bonus: Math.max(0, num(document.getElementById('set-attend').value)),
+        Transport_Allowance: Math.max(0, num(document.getElementById('set-trans').value)),
+        Meal_Allowance: Math.max(0, num(document.getElementById('set-meal').value)),
+        KHR_Exchange_Rate: Math.max(1000, num(document.getElementById('set-khr').value) || 4050),
+        Currency: document.getElementById('set-currency').value.trim() || 'USD',
+        Company_Name: document.getElementById('set-company').value.trim() || 'KL RISING INDUSTRIAL CO., LTD.'
+      };
+      addLocalAudit('UPDATE_SETTINGS', `កែប្រែគោលនយោបាយ (${state.settings.Standard_Work_Days} ថ្ងៃ, OT ${state.settings.OT_Multiplier}x, អាហារ $${fmt(state.settings.Meal_Allowance)})`);
+      saveLocalState();
+      triggerAutoSync();
+      renderAll();
+      showToast('បានរក្សាទុកគោលនយោបាយ និងគណនាប្រាក់ខែឡើងវិញរួចរាល់!', 'success');
+    }
+
+    function confirmResetBaseline() {
+      openConfirmDialog(
+        'ស្តារទិន្នន័យដើមទាំង ៧៥ នាក់?',
+        'ការស្តារនេះនឹងកំណត់បញ្ជីបុគ្គលិក ប្រាក់ខែខែ 2026-06 (36 នាក់គណនារួច = $11,210.06) និងការកំណត់ប្រព័ន្ធត្រឡប់ទៅដើមវិញ (រក្សាទុក URL Google Sheets)។',
+        () => {
+          const savedSheets = { ...state.sheetsConfig };
+          buildSeedState();
+          state.sheetsConfig = savedSheets;
+          saveLocalState();
+          renderAll();
+          showToast('បានស្តារទិន្នន័យស្តង់ដារ ៧៥ នាក់ ($11,210.06) រួចរាល់!', 'success');
+        }
+      );
+    }
+
+    /* =====================================================================
+     * 8. UTF-8 BOM CSV EXPORTS (KHMER & CHINESE SAFE IN EXCEL)
+     * ===================================================================== */
+    function downloadCSV(filename, headers, rows) {
+      const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [headers.map(csvCell).join(','), ...rows.map(r => r.map(csvCell).join(','))];
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`បានទាញយកឯកសារ "${filename}" រួចរាល់!`, 'success');
+    }
+
+    function exportEmployeesCSV() {
+      const rows = getAllComputed();
+      downloadCSV(
+        `KL_Rising_Employees_Master_${state.activeMonth}.csv`,
+        ['No','Emp_ID','Name','Position','Start_Date','Gender','Base_Salary','Allow_Lang','Allow_Skill','Allow_Resp','Total_Base','Status'],
+        rows.map(r => [r.no, r.empId, r.name, r.position, r.startDate, r.gender, round2(r.baseSalary), round2(r.allowLang), round2(r.allowSkill), round2(r.allowResp), round2(r.totalBase), r.status])
+      );
+    }
+
+    function exportPayrollCSV() {
+      const rows = getAllComputed();
+      downloadCSV(
+        `KL_Rising_Payroll_${state.activeMonth.replace('-','_')}.csv`,
+        ['No','Emp_ID','Name','Position','Base_Salary','Total_Base','Paid_Days','Absent_Days','Leave_Days','Sick_Days','Annual_Days','OT_Hours','Prorated_Salary','OT_Pay','Attendance_Bonus','Transport_Allow','Meal_Allow','OT_Meal','Seniority','Baby_Allow','Grand_Total','Status'],
+        rows.map(r => [r.no, r.empId, r.name, r.position, round2(r.baseSalary), round2(r.totalBase), r.paidDays, r.absentDays, r.leaveDays, r.sickDays, r.annualDays, r.otHours, round2(r.proratedSalary), round2(r.otPay), round2(r.attendanceBonus), round2(r.transportAllow), round2(r.mealAllow), round2(r.otMeal), round2(r.seniorityBonus), round2(r.babyAllow), round2(r.grandTotal), r.status])
+      );
+    }
+
+    function exportDepartmentsCSV() {
+      const depts = computeDepartmentsSummary(getAllComputed());
+      downloadCSV(
+        `KL_Rising_Departments_Summary_${state.activeMonth}.csv`,
+        ['No','Position','Headcount','Total_Base_Salary','Prorated_Salary','OT_Pay','Total_Allowances','Grand_Total','Avg_Cost_Per_Employee'],
+        depts.map((d, i) => [i + 1, d.position, d.headcount, round2(d.totalBase), round2(d.proratedSalary), round2(d.otPay), round2(d.totalAllowances), round2(d.grandTotal), round2(d.avgCost)])
+      );
+    }
+
+    /* =====================================================================
+     * 9. BOOTSTRAP APPLICATION
+     * ===================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadLocalState();
+      renderAll();
+      switchModule(state.activeModule || 'dashboard');
+      // Auto-pull live database immediately if running natively inside Google Apps Script
+      if (IS_GAS_NATIVE) {
+        syncPullFromSheets();
+      }
+    });
+  </script>
+</body>
+</html>
